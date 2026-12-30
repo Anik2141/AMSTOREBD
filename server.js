@@ -17,6 +17,8 @@ if (process.env.NODE_ENV === "production") {
   }
 }
 
+const BKASH_RECEIVER = "01729562141";
+
 const db = new Database(process.env.DB_FILE || "amstore.sqlite");
 db.pragma("journal_mode = WAL");
 
@@ -79,6 +81,10 @@ CREATE TABLE IF NOT EXISTS orders(
   shipping INTEGER NOT NULL DEFAULT 70,
   payment_method TEXT NOT NULL,
   payment_status TEXT NOT NULL DEFAULT 'cod_due',
+  bkash_receiver TEXT DEFAULT '01729562141',
+  bkash_sender TEXT DEFAULT '',
+  bkash_trx_id TEXT DEFAULT '',
+  advance_paid INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'new',
   total INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -118,6 +124,10 @@ ensureColumn("products", "variants_json", "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn("orders", "customer_id", "INTEGER");
 ensureColumn("orders", "delivery_zone", "TEXT NOT NULL DEFAULT 'inside'");
 ensureColumn("orders", "shipping", "INTEGER NOT NULL DEFAULT 70");
+ensureColumn("orders", "bkash_receiver", "TEXT DEFAULT '01729562141'");
+ensureColumn("orders", "bkash_sender", "TEXT DEFAULT ''");
+ensureColumn("orders", "bkash_trx_id", "TEXT DEFAULT ''");
+ensureColumn("orders", "advance_paid", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("order_items", "variant", "TEXT DEFAULT ''");
 
 function normalizeStringArray(val) {
@@ -230,6 +240,21 @@ app.get("/api/products", (req, res) => {
   res.json({ products });
 });
 
+// bKash Advance Delivery Redirect Step
+app.post("/api/checkout/bkash/start", customerAuth, (req, res) => {
+  const zone = req.body?.delivery_zone === "outside" ? "outside" : "inside";
+  const shipping = zone === "outside" ? 120 : 70;
+
+  res.json({
+    mode: "advance_redirect",
+    receiver: BKASH_RECEIVER,
+    delivery_zone: zone,
+    advance_amount: shipping,
+    redirect_url: "https://www.bkash.com/",
+    note: `ঢাকার ভেতরে ৳${70} / বাইরে ৳${120} ডেলিভারি চার্জ ${BKASH_RECEIVER}-এ পাঠিয়ে TrxID দিন।`
+  });
+});
+
 // Protected Customer Order Route
 app.post("/api/orders", customerAuth, (req, res) => {
   const body = req.body || {};
@@ -253,9 +278,18 @@ app.post("/api/orders", customerAuth, (req, res) => {
     return res.status(400).json({ error: "Please complete all order fields." });
   }
 
-  const paymentMethod = "COD";
-  const valid = [];
+  const rawMethod = String(body.payment_method || "bkash_advance").toLowerCase();
+  const paymentMethod = rawMethod === "cod" ? "COD" : "BKASH_ADVANCE";
+  const bkashSender = String(body.bkash_sender || "").trim().slice(0, 30);
+  const bkashTrxId = String(body.bkash_trx_id || body.trx_id || "").trim().slice(0, 40);
 
+  if (paymentMethod === "BKASH_ADVANCE" && !bkashTrxId) {
+    return res.status(400).json({
+      error: `ডেলিভারি চার্জ (৳${shipping}) ${BKASH_RECEIVER}-এ পাঠিয়ে bKash TrxID দাও।`
+    });
+  }
+
+  const valid = [];
   for (const item of rawItems) {
     const p = db.prepare("SELECT id,name,price,stock FROM products WHERE id=? AND active=1").get(Number(item.id));
     const qty = Number(item.qty);
@@ -271,10 +305,16 @@ app.post("/api/orders", customerAuth, (req, res) => {
 
   const subtotal = valid.reduce((s, p) => s + p.price * p.qty, 0);
   const total = subtotal + shipping;
+  const advancePaid = paymentMethod === "BKASH_ADVANCE" ? shipping : 0;
+  const codDue = Math.max(0, total - advancePaid);
+  const paymentStatus = paymentMethod === "BKASH_ADVANCE" ? "advance_pending_verify" : "cod_due";
 
   const create = db.transaction(() => {
     const info = db.prepare(
-      "INSERT INTO orders(customer_id,customer_name,phone,address,delivery_zone,shipping,payment_method,payment_status,total) VALUES(?,?,?,?,?,?,?,?,?)"
+      `INSERT INTO orders(
+        customer_id,customer_name,phone,address,delivery_zone,shipping,
+        payment_method,payment_status,bkash_receiver,bkash_sender,bkash_trx_id,advance_paid,total
+      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(
       customer.id,
       String(customerName).slice(0, 100),
@@ -283,7 +323,11 @@ app.post("/api/orders", customerAuth, (req, res) => {
       zone,
       shipping,
       paymentMethod,
-      "cod_due",
+      paymentStatus,
+      BKASH_RECEIVER,
+      bkashSender,
+      bkashTrxId,
+      advancePaid,
       total
     );
     const orderId = info.lastInsertRowid;
@@ -306,10 +350,15 @@ app.post("/api/orders", customerAuth, (req, res) => {
     orderId,
     subtotal,
     shipping,
+    advancePaid,
+    codDue,
     total,
+    bkashReceiver: BKASH_RECEIVER,
     paymentMethod,
-    paymentStatus: "cod_due",
-    message: "COD order saved."
+    paymentStatus,
+    message: paymentMethod === "BKASH_ADVANCE"
+      ? "Order saved. Advance bKash TrxID verification pending."
+      : "COD order saved."
   });
 });
 
