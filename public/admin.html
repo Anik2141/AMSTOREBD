@@ -293,7 +293,7 @@
         <div class="order-card">
           <b>#${safe(o.id)}</b> — ${safe(o.customer_name || "")} (${safe(o.phone || "")}) — ৳${safe(o.total || 0)}
           <div class="muted">${safe(o.address || "")} | Variant: ${safe(o.variant || "-")} | Payment: ${safe(o.payment_method || "COD")} (${safe(o.payment_status || "")})</div>
-          ${o.bkash_trx_id ? `<div class="muted">bKash Sender: ${safe(o.bkash_sender || "-")} | TrxID: <b>${safe(o.bkash_trx_id)}</b> \vert{} Advance: ৳${safe(o.advance_paid || 0)}</div>` : ""}
+          ${o.bkash_trx_id ? `<div class="muted">bKash Sender: ${safe(o.bkash_sender || "-")} | TrxID: <b>${safe(o.bkash_trx_id)}</b> | Advance: ৳${safe(o.advance_paid || 0)}</div>` : ""}
           <select id="st_${o.id}">
             ${["Pending","Confirmed","Packed","Shipped","Delivered","Cancelled"].map(st =>
               `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
@@ -399,4 +399,23 @@
           })
         });
         prodMsg.textContent = "Saved!";
-        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput
+        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
+        clearUploadedFiles();
+        await products();
+      } catch (e) {
+        prodMsg.textContent = e.message;
+      } finally {
+        saveProdBtn.disabled = false;
+        saveProdBtn.textContent = "Save product";
+      }
+    }
+
+    async function logout() {
+      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
+      location.reload();
+    }
+
+    api("/api/admin/orders").then(show).catch(() => {});
+  </script>
+</body>
+</html>
