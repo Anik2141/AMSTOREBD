@@ -1,6 +1,7 @@
 const express = require("express");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const Database = require("better-sqlite3");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
@@ -55,6 +56,16 @@ CREATE TABLE IF NOT EXISTS customers(
   phone TEXT UNIQUE NOT NULL,
   email TEXT,
   password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS otp_verifications(
+  id INTEGER PRIMARY KEY,
+  target TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  verified INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS products(
@@ -140,6 +151,18 @@ function normalizeStringArray(val) {
   return [];
 }
 
+function hashOtp(code) {
+  return crypto.createHash("sha256").update(String(code)).digest("hex");
+}
+
+function normalizePhone(raw) {
+  return String(raw || "").trim().replace(/\s+/g, "");
+}
+
+function normalizeEmail(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
 const adminUser = process.env.ADMIN_USER || "admin";
 const adminPass = process.env.ADMIN_PASSWORD;
 if (adminPass && !db.prepare("SELECT id FROM users WHERE username=?").get(adminUser)) {
@@ -153,39 +176,108 @@ const auth = (req, res, next) =>
 const customerAuth = (req, res, next) =>
   req.session.customer ? next() : res.status(401).json({ error: "Order দিতে আগে Login বা Register করো।" });
 
-// Customer Auth Routes
-app.post("/api/auth/register", async (req, res) => {
+// Customer Auth Routes (OTP Register + Email/Phone Login)
+app.post("/api/auth/request-otp", async (req, res) => {
   const name = String(req.body?.name || "").trim();
-  const phone = String(req.body?.phone || "").trim();
-  const email = String(req.body?.email || "").trim();
+  const phone = normalizePhone(req.body?.phone);
+  const email = normalizeEmail(req.body?.email);
   const password = String(req.body?.password || "");
+  const channel = email ? "email" : "phone";
+  const target = email || phone;
 
-  if (!name || !phone || password.length < 6) {
-    return res.status(400).json({ error: "Name, phone এবং অন্তত ৬ অক্ষরের password দাও।" });
+  if (!name || !target || password.length < 6) {
+    return res.status(400).json({ error: "Name, Mobile/Email এবং অন্তত ৬ অক্ষরের password দাও।" });
   }
 
-  const existing = db.prepare("SELECT id FROM customers WHERE phone=?").get(phone);
+  const existing = db.prepare(
+    `SELECT id FROM customers
+     WHERE phone = ?
+     OR (email IS NOT NULL AND email != '' AND lower(email) = ?)`
+  ).get(phone || "__NONE__", email || "__NONE__");
+
   if (existing) {
-    return res.status(409).json({ error: "এই ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট আছে।" });
+    return res.status(409).json({ error: "এই ফোন নম্বর বা ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে।" });
   }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const code = String(crypto.randomInt(100000, 999999));
+  const expiresAt = Date.now() + 5 * 60 * 1000;
+  const payload = JSON.stringify({
+    name: name.slice(0, 100),
+    phone: phone || target,
+    email: email || null,
+    passwordHash: await bcrypt.hash(password, 10)
+  });
+
+  db.prepare(
+    "INSERT INTO otp_verifications(target,channel,code_hash,payload_json,expires_at) VALUES(?,?,?,?,?)"
+  ).run(target.toLowerCase(), channel, hashOtp(code), payload, expiresAt);
+
+  // TODO: Production-e email hole SMTP/Resend, phone hole SMS gateway diye `code` পাঠাও।
+  const response = {
+    ok: true,
+    message: `${target}-এ ৬ ডিজিটের verification code পাঠানো হয়েছে।`
+  };
+  if (process.env.NODE_ENV !== "production") {
+    response.dev_otp = code;
+  }
+  res.json(response);
+});
+
+app.post("/api/auth/register", (req, res) => {
+  const code = String(req.body?.code || "").trim();
+  const rawTarget = req.body?.target || req.body?.email || req.body?.phone || "";
+  const target = String(rawTarget).trim().toLowerCase();
+
+  if (!target || !code) {
+    return res.status(400).json({ error: "Verification code দাও।" });
+  }
+
+  const row = db.prepare(
+    "SELECT * FROM otp_verifications WHERE target=? AND verified=0 ORDER BY id DESC LIMIT 1"
+  ).get(target);
+
+  if (!row || Date.now() > row.expires_at || row.code_hash !== hashOtp(code)) {
+    return res.status(400).json({ error: "Verification code ভুল বা মেয়াদ শেষ হয়ে গেছে।" });
+  }
+
+  const data = JSON.parse(row.payload_json);
+  const existing = db.prepare(
+    `SELECT id FROM customers
+     WHERE phone = ?
+     OR (email IS NOT NULL AND email != '' AND lower(email) = ?)`
+  ).get(data.phone || "__NONE__", data.email || "__NONE__");
+
+  if (existing) {
+    return res.status(409).json({ error: "এই ফোন নম্বর বা ইমেইল দিয়ে আগেই অ্যাকাউন্ট আছে।" });
+  }
+
   const info = db.prepare(
     "INSERT INTO customers(name,phone,email,password_hash) VALUES(?,?,?,?)"
-  ).run(name.slice(0, 100), phone.slice(0, 30), email ? email.slice(0, 120) : null, passwordHash);
+  ).run(data.name, data.phone, data.email, data.passwordHash);
 
-  const customer = { id: info.lastInsertRowid, name, phone, email: email || null };
+  db.prepare("UPDATE otp_verifications SET verified=1 WHERE id=?").run(row.id);
+
+  const customer = { id: info.lastInsertRowid, name: data.name, phone: data.phone, email: data.email };
   req.session.customer = customer;
   res.status(201).json({ ok: true, user: customer });
 });
 
 app.post("/api/auth/login", async (req, res) => {
-  const phone = String(req.body?.phone || "").trim();
+  const identifier = String(
+    req.body?.identifier || req.body?.phone || req.body?.email || ""
+  ).trim().toLowerCase();
   const password = String(req.body?.password || "");
 
-  const row = db.prepare("SELECT id,name,phone,email,password_hash FROM customers WHERE phone=?").get(phone);
+  if (!identifier || !password) {
+    return res.status(400).json({ error: "ইমেইল/ফোন নম্বর এবং পাসওয়ার্ড দাও।" });
+  }
+
+  const row = db.prepare(
+    "SELECT id,name,phone,email,password_hash FROM customers WHERE lower(phone)=? OR lower(email)=?"
+  ).get(identifier, identifier);
+
   if (!row || !await bcrypt.compare(password, row.password_hash)) {
-    return res.status(401).json({ error: "ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়।" });
+    return res.status(401).json({ error: "ইমেইল/ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়।" });
   }
 
   const customer = { id: row.id, name: row.name, phone: row.phone, email: row.email };
@@ -251,7 +343,7 @@ app.post("/api/checkout/bkash/start", customerAuth, (req, res) => {
     delivery_zone: zone,
     advance_amount: shipping,
     redirect_url: "https://www.bkash.com/",
-    note: `ঢাকার ভেতরে ৳${70} / বাইরে ৳${120} ডেলিভারি চার্জ ${BKASH_RECEIVER}-এ পাঠিয়ে TrxID দিন।`
+    note: `ঢাকার ভেতরে ৳70 / বাইরে ৳120 ডেলিভারি চার্জ ${BKASH_RECEIVER}-এ পাঠিয়ে TrxID দিন।`
   });
 });
 
