@@ -6,6 +6,7 @@ const { Pool } = require("pg");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
+const fs = require("fs");
 require("dotenv").config();
 
 const app = express();
@@ -22,6 +23,7 @@ if (process.env.NODE_ENV === "production") {
 }
 
 const BKASH_RECEIVER = "01729562141";
+const PUBLIC_DIR = path.join(__dirname, "public");
 
 const db = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -33,7 +35,7 @@ const db = new Pool({
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true, limit: "25mb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
 
 app.set("trust proxy", 1);
 app.use(session({
@@ -51,7 +53,7 @@ app.use(session({
   }
 }));
 
-app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 150 }));
+app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 200 }));
 
 async function initDb() {
   await db.query(`
@@ -110,10 +112,12 @@ async function initDb() {
       bkash_sender TEXT DEFAULT '',
       bkash_trx_id TEXT DEFAULT '',
       advance_paid INTEGER NOT NULL DEFAULT 0,
+      stock_restored INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'new',
       total INTEGER NOT NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS stock_restored INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS order_items(
       id SERIAL PRIMARY KEY,
       order_id INTEGER NOT NULL REFERENCES orders(id),
@@ -209,6 +213,7 @@ app.post("/api/auth/request-otp", async (req, res) => {
       passwordHash: await bcrypt.hash(password, 10)
     });
 
+    await db.query("DELETE FROM otp_verifications WHERE target=$1 AND verified=0", [target.toLowerCase()]);
     await db.query(
       "INSERT INTO otp_verifications(target,channel,code_hash,payload_json,expires_at) VALUES($1,$2,$3,$4,$5)",
       [target.toLowerCase(), channel, hashOtp(code), payload, expiresAt]
@@ -583,6 +588,50 @@ app.get("/api/admin/orders", auth, async (req, res) => {
   }
 });
 
+app.get("/api/admin/summary", auth, async (req, res) => {
+  try {
+    const ordersRes = await db.query("SELECT id,status,shipping,total FROM orders");
+    const itemsRes = await db.query(
+      `SELECT oi.order_id,oi.qty,oi.unit_price,COALESCE(p.cost_price,0) AS cost_price
+       FROM order_items oi
+       LEFT JOIN products p ON p.id = oi.product_id`
+    );
+    const itemsByOrder = new Map();
+    for (const it of itemsRes.rows) {
+      const arr = itemsByOrder.get(it.order_id) || [];
+      arr.push(it);
+      itemsByOrder.set(it.order_id, arr);
+    }
+
+    let totalOrders = ordersRes.rows.length;
+    let activeOrders = 0;
+    let grossSales = 0;
+    let shippingTotal = 0;
+    let costTotal = 0;
+    let netProfit = 0;
+
+    for (const o of ordersRes.rows) {
+      const st = String(o.status || "").toLowerCase();
+      const isCancelled = st === "cancelled";
+      if (!["delivered", "cancelled"].includes(st)) activeOrders += 1;
+      if (!isCancelled) {
+        grossSales += Number(o.total || 0);
+        shippingTotal += Number(o.shipping || 0);
+        const its = itemsByOrder.get(o.id) || [];
+        const sub = its.reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.qty || 0), 0);
+        const cst = its.reduce((s, i) => s + Number(i.cost_price || 0) * Number(i.qty || 0), 0);
+        costTotal += cst;
+        netProfit += (sub - cst);
+      }
+    }
+
+    res.json({ totalOrders, activeOrders, grossSales, shippingTotal, costTotal, netProfit });
+  } catch (e) {
+    console.error("GET /api/admin/summary error:", e);
+    res.status(500).json({ error: "Failed to load summary" });
+  }
+});
+
 app.get("/api/admin/supplier-export.csv", auth, async (req, res) => {
   try {
     const rowsRes = await db.query(`
@@ -605,15 +654,40 @@ app.get("/api/admin/supplier-export.csv", auth, async (req, res) => {
 });
 
 app.patch("/api/admin/orders/:id", auth, async (req, res) => {
+  const client = await db.connect();
   try {
+    const id = Number(req.params.id);
     const allowed = ["new", "Pending", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "supplier_ordered", "shipped", "delivered", "cancelled"];
     const status = req.body.status;
-    if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
-    const infoRes = await db.query("UPDATE orders SET status=$1 WHERE id=$2", [status, Number(req.params.id)]);
-    res.json({ ok: infoRes.rowCount > 0 });
+    if (!Number.isInteger(id) || id < 1 || !allowed.includes(status)) {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+
+    await client.query("BEGIN");
+    const ordRes = await client.query("SELECT id,status,stock_restored FROM orders WHERE id=$1", [id]);
+    const ord = ordRes.rows[0];
+    if (!ord) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    await client.query("UPDATE orders SET status=$1 WHERE id=$2", [status, id]);
+
+    if (String(status).toLowerCase() === "cancelled" && Number(ord.stock_restored) === 0) {
+      const itemsRes = await client.query("SELECT product_id,qty FROM order_items WHERE order_id=$1", [id]);
+      for (const it of itemsRes.rows) {
+        await client.query("UPDATE products SET stock = stock + $1 WHERE id=$2", [Number(it.qty || 0), Number(it.product_id)]);
+      }
+      await client.query("UPDATE orders SET stock_restored=1 WHERE id=$1", [id]);
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true });
   } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error("PATCH /api/admin/orders error:", e);
     res.status(500).json({ error: "Update failed" });
+  } finally {
+    client.release();
   }
 });
 
@@ -765,12 +839,30 @@ app.delete("/api/admin/products/:id", auth, async (req, res) => {
 
 app.get("/api/health", (req, res) => res.json({ ok: true, service: "AM STORE API" }));
 
+app.use("/api/*", (req, res) => res.status(404).json({ error: "API route not found" }));
+
+app.use((req, res) => {
+  const indexFile = path.join(PUBLIC_DIR, "index.html");
+  if (fs.existsSync(indexFile)) return res.sendFile(indexFile);
+  res.status(404).send("Not found");
+});
+
 const port = process.env.PORT || 3000;
+let server;
+
 initDb()
   .then(() => {
-    app.listen(port, () => console.log(`AM STORE running on http://localhost:${port}`));
+    server = app.listen(port, () => console.log(`AM STORE running on http://localhost:${port}`));
   })
   .catch(err => {
     console.error("Database init failed:", err);
     process.exit(1);
   });
+
+function shutdown(sig) {
+  console.log(`${sig} received, closing server...`);
+  if (server) server.close(() => db.end().then(() => process.exit(0)));
+  else process.exit(0);
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
