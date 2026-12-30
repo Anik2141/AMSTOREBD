@@ -82,6 +82,8 @@ async function initDb() {
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
       category TEXT NOT NULL,
+      sub_category TEXT DEFAULT '',
+      cost_price INTEGER NOT NULL DEFAULT 0,
       price INTEGER NOT NULL,
       compare_price INTEGER NOT NULL DEFAULT 0,
       stock INTEGER NOT NULL DEFAULT 50,
@@ -92,6 +94,8 @@ async function initDb() {
       variants_json TEXT NOT NULL DEFAULT '[]',
       active INTEGER NOT NULL DEFAULT 1
     );
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS sub_category TEXT DEFAULT '';
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS cost_price INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS orders(
       id SERIAL PRIMARY KEY,
       customer_id INTEGER,
@@ -345,9 +349,10 @@ app.get("/api/products", async (req, res) => {
   try {
     const q = String(req.query.q || "").trim().toLowerCase();
     const category = String(req.query.category || "").trim();
+    const subCategory = String(req.query.sub_category || "").trim().toLowerCase();
 
     const rowsRes = await db.query(
-      "SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json FROM products WHERE active=1 ORDER BY id DESC"
+      "SELECT id,name,category,sub_category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json FROM products WHERE active=1 ORDER BY id DESC"
     );
 
     const products = rowsRes.rows
@@ -355,6 +360,7 @@ app.get("/api/products", async (req, res) => {
         id: p.id,
         name: p.name,
         category: p.category,
+        sub_category: p.sub_category || "",
         price: p.price,
         compare_price: p.compare_price,
         stock: p.stock,
@@ -368,13 +374,15 @@ app.get("/api/products", async (req, res) => {
       }))
       .filter(p => {
         const catOk = !category || category === "All" || p.category === category;
+        const subOk = !subCategory || String(p.sub_category || "").toLowerCase() === subCategory;
         const qOk =
           !q ||
           p.name.toLowerCase().includes(q) ||
           p.description.toLowerCase().includes(q) ||
           p.sku.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q);
-        return catOk && qOk;
+          p.category.toLowerCase().includes(q) ||
+          String(p.sub_category || "").toLowerCase().includes(q);
+        return catOk && subOk && qOk;
       });
 
     res.json({ products });
@@ -555,12 +563,18 @@ app.get("/api/admin/orders", auth, async (req, res) => {
     const result = [];
     for (const o of ordersRes.rows) {
       const itemsRes = await db.query(
-        "SELECT product_name,variant,qty,unit_price FROM order_items WHERE order_id=$1",
+        `SELECT oi.product_id,oi.product_name,oi.variant,oi.qty,oi.unit_price,COALESCE(p.cost_price,0) AS cost_price
+         FROM order_items oi
+         LEFT JOIN products p ON p.id = oi.product_id
+         WHERE oi.order_id=$1`,
         [o.id]
       );
       const items = itemsRes.rows;
       const variantSummary = items.map(i => i.variant).filter(Boolean).join(", ");
-      result.push({ ...o, items, variant: variantSummary });
+      const costTotal = items.reduce((s, i) => s + Number(i.cost_price || 0) * Number(i.qty || 0), 0);
+      const subtotal = items.reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.qty || 0), 0);
+      const profit = subtotal - costTotal;
+      result.push({ ...o, items, variant: variantSummary, cost_total: costTotal, profit });
     }
     res.json(result);
   } catch (e) {
@@ -607,7 +621,7 @@ app.patch("/api/admin/orders/:id", auth, async (req, res) => {
 app.get("/api/admin/products", auth, async (req, res) => {
   try {
     const rowsRes = await db.query(`
-      SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json,active
+      SELECT id,name,category,sub_category,cost_price,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json,active
       FROM products
       ORDER BY id DESC
     `);
@@ -616,6 +630,8 @@ app.get("/api/admin/products", auth, async (req, res) => {
       id: p.id,
       name: p.name,
       category: p.category,
+      sub_category: p.sub_category || "",
+      cost_price: Number(p.cost_price || 0),
       price: p.price,
       compare_price: p.compare_price,
       stock: p.stock,
@@ -642,6 +658,8 @@ app.post("/api/admin/products", auth, async (req, res) => {
     const body = req.body || {};
     const name = String(body.name || "").trim();
     const category = String(body.category || "Fashion").trim();
+    const subCategory = String(body.sub_category || "").trim();
+    const costPrice = Math.max(0, Number(body.cost_price || 0) || 0);
     const price = Number(body.price);
     const comparePrice = Math.max(0, Number(body.compare_price || 0) || 0);
     const stock = Math.max(0, Number(body.stock ?? 50) || 0);
@@ -657,11 +675,13 @@ app.post("/api/admin/products", auth, async (req, res) => {
     }
 
     const rRes = await db.query(
-      `INSERT INTO products(name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+      `INSERT INTO products(name,category,sub_category,cost_price,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
       [
         name,
         category,
+        subCategory,
+        Math.round(costPrice),
         Math.round(price),
         Math.round(comparePrice),
         Math.round(stock),
@@ -692,6 +712,10 @@ app.patch("/api/admin/products/:id", auth, async (req, res) => {
     const body = req.body || {};
     const name = body.name !== undefined ? String(body.name).trim() || existing.name : existing.name;
     const category = body.category !== undefined ? String(body.category).trim() || existing.category : existing.category;
+    const subCategory = body.sub_category !== undefined ? String(body.sub_category).trim() : (existing.sub_category || "");
+    const costPrice = body.cost_price !== undefined && Number.isFinite(Number(body.cost_price))
+      ? Math.max(0, Math.round(Number(body.cost_price)))
+      : Number(existing.cost_price || 0);
     const price = body.price !== undefined && Number.isFinite(Number(body.price))
       ? Math.max(1, Math.round(Number(body.price)))
       : existing.price;
@@ -716,11 +740,11 @@ app.patch("/api/admin/products/:id", auth, async (req, res) => {
 
     await db.query(`
       UPDATE products
-      SET name=$1, category=$2, price=$3, compare_price=$4, stock=$5, supplier=$6, supplier_sku=$7, description=$8, images_json=$9, variants_json=$10, active=$11
-      WHERE id=$12
-    `, [name, category, price, comparePrice, stock, supplier, supplierSku, description, images, variants, active, id]);
+      SET name=$1, category=$2, sub_category=$3, cost_price=$4, price=$5, compare_price=$6, stock=$7, supplier=$8, supplier_sku=$9, description=$10, images_json=$11, variants_json=$12, active=$13
+      WHERE id=$14
+    `, [name, category, subCategory, costPrice, price, comparePrice, stock, supplier, supplierSku, description, images, variants, active, id]);
 
-    res.json({ ok: true, id, stock, active });
+    res.json({ ok: true, id, stock, active, sub_category: subCategory, cost_price: costPrice });
   } catch (e) {
     console.error("PATCH /api/admin/products error:", e);
     res.status(500).json({ error: "Update failed" });
