@@ -43,6 +43,12 @@
     .badge.sold_out { background:#fef3f2; color:#b42318; }
     .badge.archived { background:#f2f4f7; color:var(--off); }
     .msg { margin-top:10px; font-size:14px; font-weight:600; }
+
+    .modal-bg { position:fixed; inset:0; background:rgba(16,24,40,.58); display:none; align-items:center; justify-content:center; padding:16px; z-index:200; }
+    .modal-bg.open { display:flex; }
+    .modal { background:#fff; border:1px solid var(--line); border-radius:14px; max-width:740px; width:100%; max-height:92vh; overflow:auto; padding:20px; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px; }
+    .modal-head h3 { margin:0; font-size:19px; }
   </style>
 </head>
 <body>
@@ -101,15 +107,15 @@
           <div><label>Colours (comma separated)</label><input id="colours" placeholder="Light Blue, Mid Wash, Black"></div>
           <div class="full">
             <label>Upload images from device (multiple allowed)</label>
-            <input id="imageFiles" type="file" accept="image/*" multiple onchange="handleFileUpload(event)">
+            <input id="imageFiles" type="file" accept="image/*" multiple onchange="handleFileUpload(event, 'add')">
             <div class="row-actions" style="margin-top:8px;">
-              <button type="button" class="secondary" onclick="clearUploadedFiles()">Clear uploaded files</button>
+              <button type="button" class="secondary" onclick="clearUploadedFiles('add')">Clear uploaded files</button>
               <span id="uploadInfo" class="muted" style="margin:0;"></span>
             </div>
           </div>
           <div class="full">
             <label>Or Image URLs (optional — one per line)</label>
-            <textarea id="images" oninput="renderPreview()" placeholder="https://example.com/pic1.jpg&#10;https://example.com/pic2.jpg"></textarea>
+            <textarea id="images" oninput="renderPreview('add')" placeholder="https://example.com/pic1.jpg&#10;https://example.com/pic2.jpg"></textarea>
             <div id="preview" class="preview"></div>
           </div>
           <div class="full"><label>Description</label><textarea id="description" placeholder="সংক্ষিপ্ত বিবরণ, কাপড়/ঘ্রাণ ও ডেলিভারি নোট"></textarea></div>
@@ -122,11 +128,67 @@
 
       <section class="box">
         <h2>Product Upload History &amp; Stock Control</h2>
-        <p class="muted">সব আপলোড করা প্রোডাক্টের হিস্টোরি। স্টক শেষ হলে <b>Sell Off</b> চাপলে কাস্টমারের কাছে Sold Out দেখাবে।</p>
+        <p class="muted">সব আপলোড করা প্রোডাক্টের হিস্টোরি। <b>Edit</b> চাপলে নাম, দাম, স্টক, সাইজ, কালার, ছবি, ডেসক্রিপশন সব বদলাতে পারবে।</p>
         <div id="products"></div>
       </section>
     </div>
   </main>
+
+  <!-- Full Edit Modal -->
+  <div id="editModal" class="modal-bg" onclick="if(event.target===this) closeEditModal()">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="editModalTitle">Edit Product</h3>
+        <button type="button" class="secondary" onclick="closeEditModal()">✕</button>
+      </div>
+      <div class="grid">
+        <div><label>Product name</label><input id="ep_name"></div>
+        <div>
+          <label>Category</label>
+          <select id="ep_category">
+            <option value="Fashion">Fashion</option>
+            <option value="Attar & Perfumes">Attar &amp; Perfumes</option>
+            <option value="Watches">Watches</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Electronics">Electronics</option>
+          </select>
+        </div>
+        <div><label>Price (BDT)</label><input id="ep_price" type="number" min="1"></div>
+        <div><label>Old / MRP Price (BDT)</label><input id="ep_compare_price" type="number" min="0"></div>
+        <div><label>Stock</label><input id="ep_stock" type="number" min="0"></div>
+        <div>
+          <label>Visibility Status</label>
+          <select id="ep_active">
+            <option value="1">Active / Visible on Store</option>
+            <option value="0">Archived / Hidden</option>
+          </select>
+        </div>
+        <div><label>Supplier name</label><input id="ep_supplier"></div>
+        <div><label>Supplier SKU / product code</label><input id="ep_sku"></div>
+        <div><label>Sizes (comma separated)</label><input id="ep_sizes" placeholder="M, L, XL"></div>
+        <div><label>Colours (comma separated)</label><input id="ep_colours" placeholder="Charcoal Black Wash, Ash Grey Wash"></div>
+        <div class="full">
+          <label>Add more images from device</label>
+          <input id="ep_imageFiles" type="file" accept="image/*" multiple onchange="handleFileUpload(event, 'edit')">
+          <div class="row-actions" style="margin-top:8px;">
+            <button type="button" class="secondary" onclick="clearUploadedFiles('edit')">Clear newly uploaded files</button>
+            <span id="ep_uploadInfo" class="muted" style="margin:0;"></span>
+          </div>
+        </div>
+        <div class="full">
+          <label>Image URLs or Data URLs (one per line)</label>
+          <textarea id="ep_images" oninput="renderPreview('edit')"></textarea>
+          <div id="ep_preview" class="preview"></div>
+        </div>
+        <div class="full"><label>Description</label><textarea id="ep_description"></textarea></div>
+      </div>
+      <div class="row-actions">
+        <button id="saveEditBtn" class="primary" onclick="saveEditedProduct()">Save all changes</button>
+        <button type="button" class="secondary" onclick="closeEditModal()">Cancel</button>
+        <span id="editMsg" class="msg"></span>
+      </div>
+    </div>
+  </div>
 
   <script>
     const ordersEl = document.getElementById("orders");
@@ -154,7 +216,30 @@
     const coloursInput = document.getElementById("colours");
     const description = document.getElementById("description");
 
+    const editModal = document.getElementById("editModal");
+    const editModalTitle = document.getElementById("editModalTitle");
+    const epName = document.getElementById("ep_name");
+    const epCategory = document.getElementById("ep_category");
+    const epPrice = document.getElementById("ep_price");
+    const epComparePrice = document.getElementById("ep_compare_price");
+    const epStock = document.getElementById("ep_stock");
+    const epActive = document.getElementById("ep_active");
+    const epSupplier = document.getElementById("ep_supplier");
+    const epSku = document.getElementById("ep_sku");
+    const epSizes = document.getElementById("ep_sizes");
+    const epColours = document.getElementById("ep_colours");
+    const epImageFiles = document.getElementById("ep_imageFiles");
+    const epUploadInfo = document.getElementById("ep_uploadInfo");
+    const epImages = document.getElementById("ep_images");
+    const epPreview = document.getElementById("ep_preview");
+    const epDescription = document.getElementById("ep_description");
+    const saveEditBtn = document.getElementById("saveEditBtn");
+    const editMsg = document.getElementById("editMsg");
+
     let uploadedImages = [];
+    let editUploadedImages = [];
+    let productsCache = [];
+    let editingProductId = null;
 
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -202,56 +287,191 @@
       });
     }
 
-    async function handleFileUpload(e) {
+    async function handleFileUpload(e, mode = "add") {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
-      prodMsg.textContent = "";
-      uploadInfo.textContent = "Processing images...";
+      const isEdit = mode === "edit";
+      const msgEl = isEdit ? editMsg : prodMsg;
+      const infoEl = isEdit ? epUploadInfo : uploadInfo;
+      const inputEl = isEdit ? epImageFiles : imageFilesInput;
+
+      msgEl.textContent = "";
+      infoEl.textContent = "Processing images...";
       try {
         const converted = await Promise.all(files.map(f => fileToCompressedDataUrl(f)));
-        uploadedImages = uploadedImages.concat(converted);
-        uploadInfo.textContent = `${uploadedImages.length} file image(s) attached`;
-        renderPreview();
+        if (isEdit) {
+          editUploadedImages = editUploadedImages.concat(converted);
+          infoEl.textContent = `${editUploadedImages.length} new file image(s) attached`;
+        } else {
+          uploadedImages = uploadedImages.concat(converted);
+          infoEl.textContent = `${uploadedImages.length} file image(s) attached`;
+        }
+        renderPreview(mode);
       } catch {
-        prodMsg.textContent = "ছবি প্রসেস করতে সমস্যা হয়েছে।";
+        msgEl.textContent = "ছবি প্রসেস করতে সমস্যা হয়েছে।";
       } finally {
-        imageFilesInput.value = "";
+        inputEl.value = "";
       }
     }
 
-    function clearUploadedFiles() {
-      uploadedImages = [];
-      uploadInfo.textContent = "";
-      renderPreview();
+    function clearUploadedFiles(mode = "add") {
+      if (mode === "edit") {
+        editUploadedImages = [];
+        epUploadInfo.textContent = "";
+      } else {
+        uploadedImages = [];
+        uploadInfo.textContent = "";
+      }
+      renderPreview(mode);
     }
 
-    function removeUploadedAt(idx) {
-      uploadedImages.splice(idx, 1);
-      uploadInfo.textContent = uploadedImages.length ? `${uploadedImages.length} file image(s) attached` : "";
-      renderPreview();
+    function removeUploadedAt(idx, mode = "add") {
+      if (mode === "edit") {
+        editUploadedImages.splice(idx, 1);
+        epUploadInfo.textContent = editUploadedImages.length ? `${editUploadedImages.length} new file image(s) attached` : "";
+      } else {
+        uploadedImages.splice(idx, 1);
+        uploadInfo.textContent = uploadedImages.length ? `${uploadedImages.length} file image(s) attached` : "";
+      }
+      renderPreview(mode);
     }
 
-    function getUrlImages() {
-      return images.value
-        .split(/[\n,]+/)
+    function getUrlImages(rawText) {
+      return String(rawText || "")
+        .split(/\r?\n/)
         .map(s => s.trim())
-        .filter(u => /^https?:\/\//i.test(u));
+        .filter(u => /^https?:\/\//i.test(u) || /^data:image\//i.test(u));
     }
 
-    function renderPreview() {
-      const urls = getUrlImages();
-      const fileCards = uploadedImages.map((src, i) => `
+    function renderPreview(mode = "add") {
+      const isEdit = mode === "edit";
+      const urls = getUrlImages(isEdit ? epImages.value : images.value);
+      const filesArr = isEdit ? editUploadedImages : uploadedImages;
+      const targetEl = isEdit ? epPreview : preview;
+
+      const fileCards = filesArr.map((src, i) => `
         <div class="preview-item">
           <img src="${src}" alt="uploaded ${i + 1}">
-          <button type="button" title="Remove" onclick="removeUploadedAt(${i})">×</button>
+          <button type="button" title="Remove" onclick="removeUploadedAt(${i}, '${mode}')">×</button>
         </div>
       `);
-      const urlCards = urls.map(u => `
+      const urlCards = urls.map((u, i) => `
         <div class="preview-item">
-          <img src="${safe(u)}" alt="preview" onerror="this.style.opacity='.25'">
+          <img src="${safe(u)}" alt="preview ${i + 1}" onerror="this.style.opacity='.25'">
         </div>
       `);
-      preview.innerHTML = fileCards.concat(urlCards).join("");
+      targetEl.innerHTML = fileCards.concat(urlCards).join("");
+    }
+
+    function splitVariantsToInputs(variants) {
+      const list = Array.isArray(variants) ? variants : [];
+      const sizes = [];
+      const colours = [];
+      for (const raw of list) {
+        const item = String(raw || "").trim();
+        if (!item) continue;
+        const sm = item.match(/^size\s*[:=-]\s*(.+)$/i);
+        const cm = item.match(/^(colou?r)\s*[:=-]\s*(.+)$/i);
+        if (sm) {
+          sm[1].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => sizes.push(x));
+        } else if (cm) {
+          cm[2].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => colours.push(x));
+        } else {
+          colours.push(item);
+        }
+      }
+      return {
+        sizes: [...new Set(sizes)].join(", "),
+        colours: [...new Set(colours)].join(", ")
+      };
+    }
+
+    function buildVariantsArray(sizesText, coloursText) {
+      const sizes = String(sizesText || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const colours = String(coloursText || "").split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const vars = [];
+      if (sizes.length) vars.push(`Size: ${sizes.join(" | ")}`);
+      if (colours.length) vars.push(`Colour: ${colours.join(" | ")}`);
+      return vars;
+    }
+
+    function openEditModal(id) {
+      const p = productsCache.find(item => Number(item.id) === Number(id));
+      if (!p) return;
+      editingProductId = p.id;
+      editUploadedImages = [];
+      epUploadInfo.textContent = "";
+      editMsg.textContent = "";
+
+      editModalTitle.textContent = `Edit Product #${p.id}`;
+      epName.value = p.name || "";
+      epCategory.value = p.category || "Fashion";
+      epPrice.value = Number(p.price || 0);
+      epComparePrice.value = Number(p.compare_price || 0);
+      epStock.value = Number(p.stock ?? 0);
+      epActive.value = Number(p.active) === 0 ? "0" : "1";
+      epSupplier.value = p.supplier || "ShopBase BD";
+      epSku.value = p.sku || p.supplier_sku || "";
+
+      const parsed = splitVariantsToInputs(p.variants);
+      epSizes.value = parsed.sizes;
+      epColours.value = parsed.colours;
+
+      const imgs = Array.isArray(p.images) ? p.images : [];
+      epImages.value = imgs.join("\n");
+      epDescription.value = p.description || "";
+
+      renderPreview("edit");
+      editModal.classList.add("open");
+    }
+
+    function closeEditModal() {
+      editingProductId = null;
+      editUploadedImages = [];
+      editModal.classList.remove("open");
+    }
+
+    async function saveEditedProduct() {
+      if (!editingProductId) return;
+      editMsg.textContent = "";
+
+      const name = epName.value.trim();
+      const priceVal = Number(epPrice.value);
+      if (!name || !Number.isFinite(priceVal) || priceVal < 1) {
+        editMsg.textContent = "সঠিক Product name এবং Price দাও।";
+        return;
+      }
+
+      const finalImages = getUrlImages(epImages.value).concat(editUploadedImages);
+      const payload = {
+        name,
+        category: epCategory.value,
+        price: Math.round(priceVal),
+        compare_price: Math.max(0, Math.round(Number(epComparePrice.value || 0))),
+        stock: Math.max(0, Math.round(Number(epStock.value ?? 0))),
+        active: Number(epActive.value) === 0 ? 0 : 1,
+        supplier: epSupplier.value.trim() || "ShopBase BD",
+        sku: epSku.value.trim(),
+        variants: buildVariantsArray(epSizes.value, epColours.value),
+        images: finalImages,
+        description: epDescription.value.trim()
+      };
+
+      saveEditBtn.disabled = true;
+      saveEditBtn.textContent = "Saving...";
+      try {
+        await api("/api/admin/products/" + editingProductId, {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        });
+        closeEditModal();
+        await products();
+      } catch (e) {
+        editMsg.textContent = e.message;
+      } finally {
+        saveEditBtn.disabled = false;
+        saveEditBtn.textContent = "Save all changes";
+      }
     }
 
     async function login(e) {
@@ -315,6 +535,7 @@
     async function products() {
       const data = await api("/api/admin/products").catch(() => ({ products: [] }));
       const list = Array.isArray(data) ? data : (data.products || []);
+      productsCache = list;
       const box = document.getElementById("products");
       if (!list.length) {
         box.textContent = "No products yet.";
@@ -340,7 +561,7 @@
                 </div>
               </div>
               <div class="row-actions" style="margin-top:0;">
-                <button class="secondary" onclick="editProduct(${p.id}, ${Number(p.price)}, ${Number(p.stock ?? 0)})">Edit</button>
+                <button class="secondary" onclick="openEditModal(${p.id})">Edit</button>
                 <button class="warn" onclick="patchProduct(${p.id}, { stock: 0 })">Sell Off</button>
                 <button class="ok" onclick="patchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
                 <button class="secondary" onclick="deleteProduct(${p.id})">Delete</button>
@@ -356,14 +577,6 @@
       await products();
     }
 
-    async function editProduct(id, currentPrice, currentStock) {
-      const nextPrice = Number(prompt("নতুন দাম (BDT):", currentPrice));
-      if (!Number.isFinite(nextPrice) || nextPrice < 1) return;
-      const nextStock = Number(prompt("নতুন স্টক (0 দিলে Sold Out):", currentStock));
-      if (!Number.isFinite(nextStock) || nextStock < 0) return;
-      await patchProduct(id, { price: Math.round(nextPrice), stock: Math.round(nextStock), active: 1 });
-    }
-
     async function deleteProduct(id) {
       await api("/api/admin/products/" + id, { method: "DELETE" });
       await products();
@@ -371,12 +584,8 @@
 
     async function addProduct() {
       prodMsg.textContent = "";
-      const imgs = uploadedImages.concat(getUrlImages());
-      const sizes = sizesInput.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-      const colours = coloursInput.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-      const vars = [];
-      if (sizes.length) vars.push(`Size: ${sizes.join(" | ")}`);
-      if (colours.length) vars.push(`Colour: ${colours.join(" | ")}`);
+      const imgs = uploadedImages.concat(getUrlImages(images.value));
+      const vars = buildVariantsArray(sizesInput.value, coloursInput.value);
 
       if (!pname.value.trim()) {
         prodMsg.textContent = "Product name দাও।";
@@ -402,7 +611,7 @@
         });
         prodMsg.textContent = "Saved!";
         pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
-        clearUploadedFiles();
+        clearUploadedFiles("add");
         await products();
       } catch (e) {
         prodMsg.textContent = e.message;
