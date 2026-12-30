@@ -21,7 +21,8 @@ const db = new Database(process.env.DB_FILE || "amstore.sqlite");
 db.pragma("journal_mode = WAL");
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "100kb" }));
+app.use(express.json({ limit: "25mb" }));
+app.use(express.urlencoded({ extended: true, limit: "25mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
@@ -34,7 +35,7 @@ app.use(session({
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    maxAge: 8 * 60 * 60 * 1000
+    maxAge: 7 * 24 * 60 * 60 * 1000
   }
 }));
 
@@ -45,6 +46,14 @@ CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS customers(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT UNIQUE NOT NULL,
+  email TEXT,
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS products(
   id INTEGER PRIMARY KEY,
@@ -62,6 +71,7 @@ CREATE TABLE IF NOT EXISTS products(
 );
 CREATE TABLE IF NOT EXISTS orders(
   id INTEGER PRIMARY KEY,
+  customer_id INTEGER,
   customer_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   address TEXT NOT NULL,
@@ -105,16 +115,17 @@ ensureColumn("products", "compare_price", "INTEGER NOT NULL DEFAULT 0");
 ensureColumn("products", "stock", "INTEGER NOT NULL DEFAULT 50");
 ensureColumn("products", "images_json", "TEXT NOT NULL DEFAULT '[]'");
 ensureColumn("products", "variants_json", "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn("orders", "customer_id", "INTEGER");
 ensureColumn("orders", "delivery_zone", "TEXT NOT NULL DEFAULT 'inside'");
 ensureColumn("orders", "shipping", "INTEGER NOT NULL DEFAULT 70");
 ensureColumn("order_items", "variant", "TEXT DEFAULT ''");
 
 function normalizeStringArray(val) {
   if (Array.isArray(val)) {
-    return val.map(v => String(v || "").trim()).filter(Boolean).slice(0, 12);
+    return val.map(v => String(v || "").trim()).filter(Boolean).slice(0, 25);
   }
   if (typeof val === "string") {
-    return val.split(/[\n,]+/).map(v => v.trim()).filter(Boolean).slice(0, 12);
+    return val.split(/[\n,]+/).map(v => v.trim()).filter(Boolean).slice(0, 25);
   }
   return [];
 }
@@ -129,6 +140,59 @@ if (adminPass && !db.prepare("SELECT id FROM users WHERE username=?").get(adminU
 const auth = (req, res, next) =>
   req.session.user ? next() : res.status(401).json({ error: "Admin login required" });
 
+const customerAuth = (req, res, next) =>
+  req.session.customer ? next() : res.status(401).json({ error: "Order দিতে আগে Login বা Register করো।" });
+
+// Customer Auth Routes
+app.post("/api/auth/register", async (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const phone = String(req.body?.phone || "").trim();
+  const email = String(req.body?.email || "").trim();
+  const password = String(req.body?.password || "");
+
+  if (!name || !phone || password.length < 6) {
+    return res.status(400).json({ error: "Name, phone এবং অন্তত ৬ অক্ষরের password দাও।" });
+  }
+
+  const existing = db.prepare("SELECT id FROM customers WHERE phone=?").get(phone);
+  if (existing) {
+    return res.status(409).json({ error: "এই ফোন নম্বর দিয়ে আগেই অ্যাকাউন্ট আছে।" });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const info = db.prepare(
+    "INSERT INTO customers(name,phone,email,password_hash) VALUES(?,?,?,?)"
+  ).run(name.slice(0, 100), phone.slice(0, 30), email ? email.slice(0, 120) : null, passwordHash);
+
+  const customer = { id: info.lastInsertRowid, name, phone, email: email || null };
+  req.session.customer = customer;
+  res.status(201).json({ ok: true, user: customer });
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const phone = String(req.body?.phone || "").trim();
+  const password = String(req.body?.password || "");
+
+  const row = db.prepare("SELECT id,name,phone,email,password_hash FROM customers WHERE phone=?").get(phone);
+  if (!row || !await bcrypt.compare(password, row.password_hash)) {
+    return res.status(401).json({ error: "ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়।" });
+  }
+
+  const customer = { id: row.id, name: row.name, phone: row.phone, email: row.email };
+  req.session.customer = customer;
+  res.json({ ok: true, user: customer });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  req.session.customer = null;
+  res.json({ ok: true });
+});
+
+app.get("/api/auth/me", (req, res) => {
+  res.json({ user: req.session.customer || null });
+});
+
+// Public Storefront Products
 app.get("/api/products", (req, res) => {
   const q = String(req.query.q || "").trim().toLowerCase();
   const category = String(req.query.category || "").trim();
@@ -166,10 +230,12 @@ app.get("/api/products", (req, res) => {
   res.json({ products });
 });
 
-app.post("/api/orders", (req, res) => {
+// Protected Customer Order Route
+app.post("/api/orders", customerAuth, (req, res) => {
   const body = req.body || {};
-  const customerName = body.customer_name || body.name;
-  const phone = body.phone;
+  const customer = req.session.customer;
+  const customerName = body.customer_name || body.name || customer.name;
+  const phone = body.phone || customer.phone;
   const address = body.address;
   const zone = body.delivery_zone === "outside" ? "outside" : "inside";
   const shipping = zone === "outside" ? 120 : 70;
@@ -208,8 +274,9 @@ app.post("/api/orders", (req, res) => {
 
   const create = db.transaction(() => {
     const info = db.prepare(
-      "INSERT INTO orders(customer_name,phone,address,delivery_zone,shipping,payment_method,payment_status,total) VALUES(?,?,?,?,?,?,?,?)"
+      "INSERT INTO orders(customer_id,customer_name,phone,address,delivery_zone,shipping,payment_method,payment_status,total) VALUES(?,?,?,?,?,?,?,?,?)"
     ).run(
+      customer.id,
       String(customerName).slice(0, 100),
       String(phone).slice(0, 30),
       String(address).slice(0, 500),
@@ -246,20 +313,27 @@ app.post("/api/orders", (req, res) => {
   });
 });
 
+// Admin Routes
 app.post("/api/admin/login", async (req, res) => {
   const { username, password } = req.body || {};
   const u = db.prepare("SELECT * FROM users WHERE username=?").get(username);
   if (!u || !await bcrypt.compare(password || "", u.password_hash)) {
     return res.status(401).json({ error: "Invalid login." });
   }
+  const prevCustomer = req.session.customer || null;
   req.session.regenerate(err => {
     if (err) return res.status(500).json({ error: "Login error" });
     req.session.user = { id: u.id, username: u.username };
+    if (prevCustomer) req.session.customer = prevCustomer;
     res.json({ ok: true, username: u.username });
   });
 });
 
-app.post("/api/admin/logout", (req, res) => req.session.destroy(() => res.json({ ok: true })));
+app.post("/api/admin/logout", (req, res) => {
+  req.session.user = null;
+  res.json({ ok: true });
+});
+
 app.get("/api/admin/me", auth, (req, res) => res.json(req.session.user));
 
 app.get("/api/admin/orders", auth, (req, res) => {
