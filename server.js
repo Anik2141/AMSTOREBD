@@ -55,6 +55,33 @@ app.use(session({
 
 app.use("/api/", rateLimit({ windowMs: 15 * 60 * 1000, limit: 200 }));
 
+const DEFAULT_GROUPS = [
+  ["mens_winter", "সলিড হুডি", 1],
+  ["mens_winter", "কনট্রাস্ট হুডি", 2],
+  ["mens_winter", "প্যাডিং জ্যাকেট", 3],
+  ["mens_winter", "ভার্সিটি জ্যাকেট", 4],
+  ["mens_winter", "ভেস্ট জ্যাকেট", 5],
+  ["mens_winter", "জেন্টস সুইটশার্ট", 6],
+  ["mens_winter", "জেন্টস সুয়েটার", 7],
+  ["mens_winter", "ফুল স্লিভ টিশার্ট", 8],
+  ["mens_winter", "ডেনিম শার্ট", 9],
+  ["mens_winter", "ডেনিম জ্যাকেট", 10],
+  ["mens_winter", "জেন্টস শ্যাকেট", 11],
+  ["mens_winter", "হুডি সেট", 12],
+  ["mens_winter", "ফুল স্লিভ সেট", 13],
+  ["mens_winter", "ডেনিম প্যান্ট", 14],
+  ["mens_winter", "জগার্স", 15],
+  ["mens_winter", "প্যান্ট+ট্রাউজার", 16],
+  ["womens_winter", "লেডিস হুডি", 1],
+  ["womens_winter", "ভার্সিটি জ্যাকেট", 2],
+  ["womens_winter", "লেডিস জ্যাকেট", 3],
+  ["womens_winter", "ডেনিম জ্যাকেট", 4],
+  ["womens_winter", "লেডিস ওভারকোট", 5],
+  ["womens_winter", "লেডিস সুয়েটার", 6],
+  ["womens_winter", "সুয়েটশার্ট", 7],
+  ["womens_winter", "লেডিস শাল", 8]
+];
+
 async function initDb() {
   await db.query(`
     CREATE TABLE IF NOT EXISTS users(
@@ -80,6 +107,15 @@ async function initDb() {
       verified INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
+    CREATE TABLE IF NOT EXISTS category_groups(
+      id SERIAL PRIMARY KEY,
+      section_key TEXT NOT NULL,
+      name TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_category_groups_section_name
+    ON category_groups (section_key, LOWER(name));
     CREATE TABLE IF NOT EXISTS products(
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
@@ -128,6 +164,15 @@ async function initDb() {
       unit_price INTEGER NOT NULL
     );
   `);
+
+  for (const [sectionKey, name, sortOrder] of DEFAULT_GROUPS) {
+    await db.query(
+      `INSERT INTO category_groups (section_key, name, sort_order)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (section_key, LOWER(name)) DO NOTHING`,
+      [sectionKey, name, sortOrder]
+    );
+  }
 
   const adminUser = process.env.ADMIN_USER || "admin";
   const adminPass = process.env.ADMIN_PASSWORD;
@@ -349,6 +394,30 @@ app.get("/api/auth/me", (req, res) => {
   res.json({ user: req.session.customer || null });
 });
 
+// Public Storefront Groups (Add/Rename/Delete via /api/admin/groups)
+app.get("/api/groups", async (req, res) => {
+  try {
+    const section = String(req.query.section || "").trim();
+    const rowsRes = section
+      ? await db.query(
+          `SELECT id, section_key, name, sort_order
+           FROM category_groups
+           WHERE section_key = $1
+           ORDER BY sort_order ASC, id ASC`,
+          [section]
+        )
+      : await db.query(
+          `SELECT id, section_key, name, sort_order
+           FROM category_groups
+           ORDER BY section_key ASC, sort_order ASC, id ASC`
+        );
+    res.json({ groups: rowsRes.rows });
+  } catch (e) {
+    console.error("GET /api/groups error:", e);
+    res.status(500).json({ error: "Failed to load groups" });
+  }
+});
+
 // Public Storefront Products
 app.get("/api/products", async (req, res) => {
   try {
@@ -561,6 +630,101 @@ app.post("/api/admin/logout", (req, res) => {
 });
 
 app.get("/api/admin/me", auth, (req, res) => res.json(req.session.user));
+
+// Homepage Admin Session Indicator (no 401 when logged out)
+app.get("/api/admin/session", (req, res) => {
+  const user = req.session && req.session.user ? req.session.user : null;
+  res.json({
+    authenticated: Boolean(user),
+    user
+  });
+});
+
+// Admin Group Management (Add / Rename / Delete)
+app.post("/api/admin/groups", auth, async (req, res) => {
+  try {
+    const sectionKey = String(req.body?.section_key || "").trim();
+    const name = String(req.body?.name || "").trim();
+    const sortOrder = Number.isFinite(Number(req.body?.sort_order))
+      ? Math.round(Number(req.body.sort_order))
+      : 999;
+
+    if (!sectionKey || !name) {
+      return res.status(400).json({ error: "section_key and name are required" });
+    }
+
+    const { rows } = await db.query(
+      `INSERT INTO category_groups (section_key, name, sort_order)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (section_key, LOWER(name))
+       DO UPDATE SET sort_order = EXCLUDED.sort_order
+       RETURNING id, section_key, name, sort_order`,
+      [sectionKey, name, sortOrder]
+    );
+    res.status(201).json({ group: rows[0] });
+  } catch (e) {
+    console.error("POST /api/admin/groups error:", e);
+    res.status(500).json({ error: "Failed to add group" });
+  }
+});
+
+app.patch("/api/admin/groups/:id", auth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const name = req.body?.name !== undefined ? String(req.body.name).trim() : null;
+    const sortOrder =
+      req.body?.sort_order !== undefined && Number.isFinite(Number(req.body.sort_order))
+        ? Math.round(Number(req.body.sort_order))
+        : null;
+
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ error: "Invalid group id" });
+    }
+    if (name !== null && !name) {
+      return res.status(400).json({ error: "Group name cannot be empty" });
+    }
+
+    const { rows } = await db.query(
+      `UPDATE category_groups
+       SET name = COALESCE($1, name),
+           sort_order = COALESCE($2, sort_order)
+       WHERE id = $3
+       RETURNING id, section_key, name, sort_order`,
+      [name, sortOrder, id]
+    );
+    if (!rows.length) {
+      return res.status(404).json({ error: "Group not found" });
+    }
+    res.json({ group: rows[0] });
+  } catch (e) {
+    if (e?.code === "23505") {
+      return res.status(409).json({ error: "Group name already exists in this section" });
+    }
+    console.error("PATCH /api/admin/groups error:", e);
+    res.status(500).json({ error: "Failed to update group" });
+  }
+});
+
+app.delete("/api/admin/groups/:id", auth, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ error: "Invalid group id" });
+    }
+
+    const { rowCount } = await db.query(
+      "DELETE FROM category_groups WHERE id = $1",
+      [id]
+    );
+    if (!rowCount) {
+      return res.status(404).json({ error: "Group not found" });
+    }
+    res.json({ ok: true, deletedId: id });
+  } catch (e) {
+    console.error("DELETE /api/admin/groups error:", e);
+    res.status(500).json({ error: "Failed to delete group" });
+  }
+});
 
 app.get("/api/admin/orders", auth, async (req, res) => {
   try {
@@ -847,22 +1011,14 @@ app.use((req, res) => {
   res.status(404).send("Not found");
 });
 
-const port = process.env.PORT || 3000;
-let server;
-
+const PORT = Number(process.env.PORT || 3000);
 initDb()
   .then(() => {
-    server = app.listen(port, () => console.log(`AM STORE running on http://localhost:${port}`));
+    app.listen(PORT, () => {
+      console.log(`AMSTOREBD server running on port ${PORT}`);
+    });
   })
-  .catch(err => {
-    console.error("Database init failed:", err);
+  .catch((err) => {
+    console.error("Failed to initialize database:", err);
     process.exit(1);
   });
-
-function shutdown(sig) {
-  console.log(`${sig} received, closing server...`);
-  if (server) server.close(() => db.end().then(() => process.exit(0)));
-  else process.exit(0);
-}
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
