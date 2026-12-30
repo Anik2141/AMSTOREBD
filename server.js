@@ -701,7 +701,14 @@ app.patch("/api/admin/products/:id", auth, async (req, res) => {
     const stock = body.stock !== undefined && Number.isFinite(Number(body.stock))
       ? Math.max(0, Math.round(Number(body.stock)))
       : existing.stock;
+    const supplier = body.supplier !== undefined ? String(body.supplier).trim() || existing.supplier : existing.supplier;
+    const supplierSku = body.sku !== undefined
+      ? String(body.sku).trim()
+      : (body.supplier_sku !== undefined ? String(body.supplier_sku).trim() : existing.supplier_sku);
     const description = body.description !== undefined ? String(body.description).trim() : existing.description;
+    const images = body.images !== undefined
+      ? JSON.stringify(normalizeStringArray(body.images))
+      : existing.images_json;
     const active = body.active !== undefined ? (Number(body.active) ? 1 : 0) : existing.active;
     const variants = body.variants !== undefined
       ? JSON.stringify(normalizeStringArray(body.variants))
@@ -709,9 +716,9 @@ app.patch("/api/admin/products/:id", auth, async (req, res) => {
 
     await db.query(`
       UPDATE products
-      SET name=$1, category=$2, price=$3, compare_price=$4, stock=$5, description=$6, variants_json=$7, active=$8
-      WHERE id=$9
-    `, [name, category, price, comparePrice, stock, description, variants, active, id]);
+      SET name=$1, category=$2, price=$3, compare_price=$4, stock=$5, supplier=$6, supplier_sku=$7, description=$8, images_json=$9, variants_json=$10, active=$11
+      WHERE id=$12
+    `, [name, category, price, comparePrice, stock, supplier, supplierSku, description, images, variants, active, id]);
 
     res.json({ ok: true, id, stock, active });
   } catch (e) {
