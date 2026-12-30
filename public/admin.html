@@ -98,6 +98,11 @@
               <option value="Electronics">Electronics</option>
             </select>
           </div>
+          <div>
+            <label>Sub-Category (Winter Grid)</label>
+            <select id="sub_category"></select>
+          </div>
+          <div><label>Cost / Supplier Price (BDT)</label><input id="cost_price" type="number" min="0" placeholder="420"></div>
           <div><label>Price (BDT)</label><input id="price" type="number" min="1" placeholder="650"></div>
           <div><label>Old / MRP Price (BDT)</label><input id="compare_price" type="number" min="0" placeholder="990"></div>
           <div><label>Stock</label><input id="stock" type="number" min="0" value="50"></div>
@@ -128,7 +133,7 @@
 
       <section class="box">
         <h2>Product Upload History &amp; Stock Control</h2>
-        <p class="muted">সব আপলোড করা প্রোডাক্টের হিস্টোরি। <b>Edit</b> চাপলে নাম, দাম, স্টক, সাইজ, কালার, ছবি, ডেসক্রিপশন সব বদলাতে পারবে।</p>
+        <p class="muted">সব আপলোড করা প্রোডাক্টের হিস্টোরি। <b>Edit</b> চাপলে নাম, দাম, স্টক, সাব-ক্যাটাগরি, সাইজ, কালার, ছবি, ডেসক্রিপশন সব বদলাতে পারবে।</p>
         <div id="products"></div>
       </section>
     </div>
@@ -153,6 +158,11 @@
             <option value="Electronics">Electronics</option>
           </select>
         </div>
+        <div>
+          <label>Sub-Category (Winter Grid)</label>
+          <select id="ep_sub_category"></select>
+        </div>
+        <div><label>Cost / Supplier Price (BDT)</label><input id="ep_cost_price" type="number" min="0"></div>
         <div><label>Price (BDT)</label><input id="ep_price" type="number" min="1"></div>
         <div><label>Old / MRP Price (BDT)</label><input id="ep_compare_price" type="number" min="0"></div>
         <div><label>Stock</label><input id="ep_stock" type="number" min="0"></div>
@@ -191,6 +201,19 @@
   </div>
 
   <script>
+    const GENTS_WINTER = [
+      ["Solid Hoodie","সলিড হুডি"],["Contrast Hoodie","কনট্রাস্ট হুডি"],["Padding Jacket","প্যাডিং জ্যাকেট"],
+      ["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Vest Jacket","ভেস্ট জ্যাকেট"],["Gents Sweatshirt","জেন্টস সুইটশার্ট"],
+      ["Gents Sweater","জেন্টস সুয়েটার"],["Full Sleeve T-Shirt","ফুল স্লিভ টিশার্ট"],["Denim Shirt","ডেনিম শার্ট"],
+      ["Denim Jacket","ডেনিম জ্যাকেট"],["Gents Shacket","জেন্টস শ্যাকেট"],["Hoodie Set","হুডি সেট"],
+      ["Full Sleeve Set","ফুল স্লিভ সেট"],["Denim Pant","ডেনিম প্যান্ট"],["Joggers","জগার্স"],["Pant+Trouser","প্যান্ট+ট্রাউজার"]
+    ];
+    const LADIES_WINTER = [
+      ["Ladies Hoodie","লেডিস হুডি"],["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Ladies Jacket","লেডিস জ্যাকেট"],
+      ["Denim Jacket","ডেনিম জ্যাকেট"],["Ladies Overcoat","লেডিস ওভারকোট"],["Ladies Sweater","লেডিস সুয়েটার"],
+      ["Sweatshirt","সুয়েটশার্ট"],["Ladies Shawl","লেডিস শাল"]
+    ];
+
     const ordersEl = document.getElementById("orders");
     const loginBox = document.getElementById("loginBox");
     const dashboard = document.getElementById("dashboard");
@@ -207,6 +230,8 @@
     const prodMsg = document.getElementById("prodMsg");
     const pname = document.getElementById("pname");
     const category = document.getElementById("category");
+    const subCategory = document.getElementById("sub_category");
+    const costPrice = document.getElementById("cost_price");
     const price = document.getElementById("price");
     const compare_price = document.getElementById("compare_price");
     const stock = document.getElementById("stock");
@@ -220,6 +245,8 @@
     const editModalTitle = document.getElementById("editModalTitle");
     const epName = document.getElementById("ep_name");
     const epCategory = document.getElementById("ep_category");
+    const epSubCategory = document.getElementById("ep_sub_category");
+    const epCostPrice = document.getElementById("ep_cost_price");
     const epPrice = document.getElementById("ep_price");
     const epComparePrice = document.getElementById("ep_compare_price");
     const epStock = document.getElementById("ep_stock");
@@ -244,6 +271,17 @@
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
+
+    function populateSubcatSelect(selectEl) {
+      const makeOpts = (arr) => arr.map(([key, bn]) => `<option value="${safe(key)}">${safe(bn)} (${safe(key)})</option>`).join("");
+      selectEl.innerHTML = `
+        <option value="">— None / Auto —</option>
+        <optgroup label="জেন্টস উইন্টার">${makeOpts(GENTS_WINTER)}</optgroup>
+        <optgroup label="লেডিস উইন্টার">${makeOpts(LADIES_WINTER)}</optgroup>
+      `;
+    }
+    populateSubcatSelect(subCategory);
+    populateSubcatSelect(epSubCategory);
 
     async function api(url, opts = {}) {
       const r = await fetch(url, {
@@ -406,6 +444,8 @@
       editModalTitle.textContent = `Edit Product #${p.id}`;
       epName.value = p.name || "";
       epCategory.value = p.category || "Fashion";
+      epSubCategory.value = p.sub_category || "";
+      epCostPrice.value = Number(p.cost_price || 0);
       epPrice.value = Number(p.price || 0);
       epComparePrice.value = Number(p.compare_price || 0);
       epStock.value = Number(p.stock ?? 0);
@@ -446,6 +486,8 @@
       const payload = {
         name,
         category: epCategory.value,
+        sub_category: epSubCategory.value,
+        cost_price: Math.max(0, Math.round(Number(epCostPrice.value || 0))),
         price: Math.round(priceVal),
         compare_price: Math.max(0, Math.round(Number(epComparePrice.value || 0))),
         stock: Math.max(0, Math.round(Number(epStock.value ?? 0))),
@@ -547,6 +589,8 @@
         const varsText = Array.isArray(p.variants) && p.variants.length ? p.variants.join(" | ") : "-";
         const st = p.status || (p.active === 1 && Number(p.stock) > 0 ? "active" : (p.active === 1 ? "sold_out" : "archived"));
         const stLabel = st === "active" ? "Active" : (st === "sold_out" ? "Sold Out" : "Archived");
+        const subText = p.sub_category ? ` • Sub: ${p.sub_category}` : "";
+        const costText = Number(p.cost_price || 0) > 0 ? ` | Cost: ৳${p.cost_price}` : "";
         return `
           <div class="prod-card">
             <div class="prod-row">
@@ -555,8 +599,8 @@
                 <div>
                   <b>#${safe(p.id)} ${safe(p.name)}</b>
                   <span class="badge ${safe(st)}">${stLabel}</span>
-                  <span class="muted">(${safe(p.category || "")})</span><br>
-                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? 0)} | SKU: ${safe(p.sku || "-")}</span><br>
+                  <span class="muted">(${safe(p.category || "")}${safe(subText)})</span><br>
+                  <span class="muted">৳${safe(p.price)}${safe(costText)} | Stock: ${safe(p.stock ?? 0)} | SKU: ${safe(p.sku || "-")}</span><br>
                   <span class="muted">Variants: ${safe(varsText)}</span>
                 </div>
               </div>
@@ -599,6 +643,8 @@
           body: JSON.stringify({
             name: pname.value.trim(),
             category: category.value,
+            sub_category: subCategory.value,
+            cost_price: Number(costPrice.value || 0),
             price: Number(price.value),
             compare_price: Number(compare_price.value || 0),
             stock: Number(stock.value || 0),
@@ -610,7 +656,7 @@
           })
         });
         prodMsg.textContent = "Saved!";
-        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
+        pname.value = ""; subCategory.value = ""; costPrice.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
         clearUploadedFiles("add");
         await products();
       } catch (e) {
