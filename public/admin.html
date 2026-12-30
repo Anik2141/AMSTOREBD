@@ -27,7 +27,9 @@
     button.secondary { background:#eef2f6; color:var(--ink); }
     .row-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
     .preview { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
-    .preview img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f8fafc; }
+    .preview-item { position:relative; width:76px; height:76px; }
+    .preview-item img { width:100%; height:100%; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f8fafc; }
+    .preview-item button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border-radius:999px; font-size:12px; line-height:20px; text-align:center; background:#101828; color:#fff; }
     .order-card, .prod-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; background:#fcfcfd; }
     .prod-row { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     .prod-meta { display:flex; gap:12px; align-items:center; }
@@ -69,7 +71,7 @@
 
       <section class="box">
         <h2>Add product</h2>
-        <p class="muted">ছবির URL দিলে (প্রতি লাইনে ১টা) স্টোরফ্রন্টে গ্যালারি, ডিসকাউন্ট ব্যাজ ও ভ্যারিয়েন্ট দেখাবে।</p>
+        <p class="muted">ডিভাইস থেকে ইচ্ছামতো ছবি সিলেক্ট করো (যেমন ৩টা বা তার বেশি) অথবা নিচে URL দাও।</p>
         <div class="grid">
           <div><label>Product name</label><input id="pname" placeholder="যেমন: Royal Oud Attar 6ml"></div>
           <div>
@@ -89,14 +91,22 @@
           <div><label>Supplier SKU / product code</label><input id="sku" placeholder="SB-ATTAR-06"></div>
           <div><label>Variants (comma separated)</label><input id="variants" placeholder="3ml, 6ml, 12ml"></div>
           <div class="full">
-            <label>Image URLs (one per line — permanent CDN/Drive/GitHub links)</label>
+            <label>Upload images from device (multiple allowed)</label>
+            <input id="imageFiles" type="file" accept="image/*" multiple onchange="handleFileUpload(event)">
+            <div class="row-actions" style="margin-top:8px;">
+              <button type="button" class="secondary" onclick="clearUploadedFiles()">Clear uploaded files</button>
+              <span id="uploadInfo" class="muted" style="margin:0;"></span>
+            </div>
+          </div>
+          <div class="full">
+            <label>Or Image URLs (optional — one per line)</label>
             <textarea id="images" oninput="renderPreview()" placeholder="https://example.com/pic1.jpg&#10;https://example.com/pic2.jpg"></textarea>
             <div id="preview" class="preview"></div>
           </div>
           <div class="full"><label>Description</label><textarea id="description" placeholder="সংক্ষিপ্ত বিবরণ, কাপড়/ঘ্রাণ ও ডেলিভারি নোট"></textarea></div>
         </div>
         <div class="row-actions">
-          <button class="primary" onclick="addProduct()">Save product</button>
+          <button id="saveProdBtn" class="primary" onclick="addProduct()">Save product</button>
           <span id="prodMsg" class="msg"></span>
         </div>
       </section>
@@ -114,12 +124,26 @@
     const dashboard = document.getElementById("dashboard");
     const logoutBtn = document.getElementById("logoutBtn");
     const loginBtn = document.getElementById("loginBtn");
+    const saveProdBtn = document.getElementById("saveProdBtn");
     const loginMsg = document.getElementById("loginMsg");
     const username = document.getElementById("username");
     const password = document.getElementById("password");
+    const imageFilesInput = document.getElementById("imageFiles");
+    const uploadInfo = document.getElementById("uploadInfo");
     const preview = document.getElementById("preview");
     const images = document.getElementById("images");
     const prodMsg = document.getElementById("prodMsg");
+    const pname = document.getElementById("pname");
+    const category = document.getElementById("category");
+    const price = document.getElementById("price");
+    const compare_price = document.getElementById("compare_price");
+    const stock = document.getElementById("stock");
+    const supplier = document.getElementById("supplier");
+    const sku = document.getElementById("sku");
+    const variants = document.getElementById("variants");
+    const description = document.getElementById("description");
+
+    let uploadedImages = [];
 
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -136,9 +160,87 @@
       return data;
     }
 
+    function fileToCompressedDataUrl(file, maxSide = 900, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              if (width > height) {
+                height = Math.round((height * maxSide) / width);
+                width = maxSide;
+              } else {
+                width = Math.round((width * maxSide) / height);
+                height = maxSide;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFileUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      prodMsg.textContent = "";
+      uploadInfo.textContent = "Processing images...";
+      try {
+        const converted = await Promise.all(files.map(f => fileToCompressedDataUrl(f)));
+        uploadedImages = uploadedImages.concat(converted);
+        uploadInfo.textContent = `${uploadedImages.length} file image(s) attached`;
+        renderPreview();
+      } catch {
+        prodMsg.textContent = "ছবি প্রসেস করতে সমস্যা হয়েছে।";
+      } finally {
+        imageFilesInput.value = "";
+      }
+    }
+
+    function clearUploadedFiles() {
+      uploadedImages = [];
+      uploadInfo.textContent = "";
+      renderPreview();
+    }
+
+    function removeUploadedAt(idx) {
+      uploadedImages.splice(idx, 1);
+      uploadInfo.textContent = uploadedImages.length ? `${uploadedImages.length} file image(s) attached` : "";
+      renderPreview();
+    }
+
+    function getUrlImages() {
+      return images.value
+        .split(/[\n,]+/)
+        .map(s => s.trim())
+        .filter(u => /^https?:\/\//i.test(u));
+    }
+
     function renderPreview() {
-      const urls = images.value.split(/[\n,]+/).map(s => s.trim()).filter(u => /^https?:\/\//i.test(u));
-      preview.innerHTML = urls.map(u => `<img src="${safe(u)}" alt="preview" onerror="this.style.opacity='.25'">`).join("");
+      const urls = getUrlImages();
+      const fileCards = uploadedImages.map((src, i) => `
+        <div class="preview-item">
+          <img src="${src}" alt="uploaded ${i + 1}">
+          <button type="button" title="Remove" onclick="removeUploadedAt(${i})">×</button>
+        </div>
+      `);
+      const urlCards = urls.map(u => `
+        <div class="preview-item">
+          <img src="${safe(u)}" alt="preview" onerror="this.style.opacity='.25'">
+        </div>
+      `);
+      preview.innerHTML = fileCards.concat(urlCards).join("");
     }
 
     async function login(e) {
@@ -233,8 +335,14 @@
 
     async function addProduct() {
       prodMsg.textContent = "";
-      const imgs = images.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const imgs = uploadedImages.concat(getUrlImages());
       const vars = variants.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      if (!pname.value.trim()) {
+        prodMsg.textContent = "Product name দাও।";
+        return;
+      }
+      saveProdBtn.disabled = true;
+      saveProdBtn.textContent = "Saving...";
       try {
         await api("/api/admin/products", {
           method: "POST",
@@ -253,10 +361,13 @@
         });
         prodMsg.textContent = "Saved!";
         pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; variants.value = ""; images.value = ""; description.value = "";
-        preview.innerHTML = "";
+        clearUploadedFiles();
         await products();
       } catch (e) {
         prodMsg.textContent = e.message;
+      } finally {
+        saveProdBtn.disabled = false;
+        saveProdBtn.textContent = "Save product";
       }
     }
 
@@ -265,7 +376,6 @@
       location.reload();
     }
 
-    // Check existing session on load
     api("/api/admin/orders").then(show).catch(() => {});
   </script>
 </body>
