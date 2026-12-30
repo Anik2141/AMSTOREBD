@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>AMSTOREBD Admin</title>
   <style>
-    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --card:#fff; --line:#e4e7ec; }
+    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --card:#fff; --line:#e4e7ec; --ok:#067647; --warn:#b54708; --off:#475467; }
     * { box-sizing:border-box; }
     body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); margin:0; color:var(--ink); }
     .top { background:var(--ink); color:#fff; padding:14px 6%; display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -21,11 +21,13 @@
     input, select, textarea { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; background:#fff; }
     textarea { min-height:84px; resize:vertical; }
     .full { grid-column:1 / -1; }
-    button { background:var(--ink); color:#fff; border:0; padding:10px 16px; border-radius:8px; font-weight:600; cursor:pointer; }
+    button { background:var(--ink); color:#fff; border:0; padding:9px 14px; border-radius:8px; font-weight:600; cursor:pointer; font-size:13px; }
     button:disabled { opacity:.6; cursor:not-allowed; }
     button.primary { background:var(--accent); }
     button.secondary { background:#eef2f6; color:var(--ink); }
-    .row-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    button.warn { background:#fef3c7; color:#92400e; }
+    button.ok { background:#dcfce7; color:#166534; }
+    .row-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
     .preview { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
     .preview-item { position:relative; width:76px; height:76px; }
     .preview-item img { width:100%; height:100%; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f8fafc; }
@@ -33,15 +35,19 @@
     .order-card, .prod-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; background:#fcfcfd; }
     .prod-row { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     .prod-meta { display:flex; gap:12px; align-items:center; }
-    .prod-meta img { width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
+    .prod-meta img { width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f1f5f9; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; margin-left:6px; }
+    .badge.active { background:#ecfdf3; color:var(--ok); }
+    .badge.sold_out { background:#fef3f2; color:#b42318; }
+    .badge.archived { background:#f2f4f7; color:var(--off); }
     .msg { margin-top:10px; font-size:14px; font-weight:600; }
   </style>
 </head>
 <body>
   <div class="top">
     <div class="brand">AMSTOREBD <span>ADMIN</span></div>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <a href="/" target="_blank" style="color:#fff;text-decoration:none;font-size:14px;">Storefront</a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <a href="/" style="color:#fff;text-decoration:none;font-size:14px;font-weight:600;">Homepage</a>
       <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
     </div>
   </div>
@@ -71,7 +77,7 @@
 
       <section class="box">
         <h2>Add product</h2>
-        <p class="muted">ডিভাইস থেকে ইচ্ছামতো ছবি সিলেক্ট করো (যেমন ৩টা বা তার বেশি) অথবা নিচে URL দাও।</p>
+        <p class="muted">ডিভাইস থেকে ইচ্ছামতো ছবি সিলেক্ট করো অথবা নিচে URL দাও।</p>
         <div class="grid">
           <div><label>Product name</label><input id="pname" placeholder="যেমন: Denim Jacket"></div>
           <div>
@@ -113,7 +119,8 @@
       </section>
 
       <section class="box">
-        <h2>Products</h2>
+        <h2>Product Upload History &amp; Stock Control</h2>
+        <p class="muted">সব আপলোড করা প্রোডাক্টের হিস্টোরি। স্টক শেষ হলে <b>Sell Off</b> চাপলে কাস্টমারের কাছে Sold Out দেখাবে।</p>
         <div id="products"></div>
       </section>
     </div>
@@ -286,7 +293,7 @@
         <div class="order-card">
           <b>#${safe(o.id)}</b> — ${safe(o.customer_name || "")} (${safe(o.phone || "")}) — ৳${safe(o.total || 0)}
           <div class="muted">${safe(o.address || "")} | Variant: ${safe(o.variant || "-")} | Payment: ${safe(o.payment_method || "COD")} (${safe(o.payment_status || "")})</div>
-          ${o.bkash_trx_id ? `<div class="muted">bKash Sender: ${safe(o.bkash_sender || "-")} | TrxID: <b>${safe(o.bkash_trx_id)}</b> | Advance: ৳${safe(o.advance_paid || 0)}</div>` : ""}
+          ${o.bkash_trx_id ? `<div class="muted">bKash Sender: ${safe(o.bkash_sender || "-")} | TrxID: <b>${safe(o.bkash_trx_id)}</b> \vert{} Advance: ৳${safe(o.advance_paid || 0)}</div>` : ""}
           <select id="st_${o.id}">
             ${["Pending","Confirmed","Packed","Shipped","Delivered","Cancelled"].map(st =>
               `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
@@ -304,7 +311,7 @@
     }
 
     async function products() {
-      const data = await api("/api/products").catch(() => ({ products: [] }));
+      const data = await api("/api/admin/products").catch(() => ({ products: [] }));
       const list = Array.isArray(data) ? data : (data.products || []);
       const box = document.getElementById("products");
       if (!list.length) {
@@ -315,22 +322,44 @@
         const imgs = Array.isArray(p.images) ? p.images : [];
         const thumb = imgs[0] || "";
         const varsText = Array.isArray(p.variants) && p.variants.length ? p.variants.join(" | ") : "-";
+        const st = p.status || (p.active === 1 && Number(p.stock) > 0 ? "active" : (p.active === 1 ? "sold_out" : "archived"));
+        const stLabel = st === "active" ? "Active" : (st === "sold_out" ? "Sold Out" : "Archived");
         return `
           <div class="prod-card">
             <div class="prod-row">
               <div class="prod-meta">
                 ${thumb ? `<img src="${safe(thumb)}" alt="">` : ""}
                 <div>
-                  <b>${safe(p.name)}</b> <span class="muted">(${safe(p.category || "")})</span><br>
-                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? "-")} | SKU: ${safe(p.sku || "-")}</span><br>
+                  <b>#${safe(p.id)} ${safe(p.name)}</b>
+                  <span class="badge ${safe(st)}">${stLabel}</span>
+                  <span class="muted">(${safe(p.category || "")})</span><br>
+                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? 0)} | SKU: ${safe(p.sku || "-")}</span><br>
                   <span class="muted">Variants: ${safe(varsText)}</span>
                 </div>
               </div>
-              <button class="secondary" onclick="deleteProduct(${p.id})">Delete</button>
+              <div class="row-actions" style="margin-top:0;">
+                <button class="secondary" onclick="editProduct(${p.id}, ${Number(p.price)}, ${Number(p.stock ?? 0)})">Edit</button>
+                <button class="warn" onclick="patchProduct(${p.id}, { stock: 0 })">Sell Off</button>
+                <button class="ok" onclick="patchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
+                <button class="secondary" onclick="deleteProduct(${p.id})">Delete</button>
+              </div>
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    async function patchProduct(id, payload) {
+      await api("/api/admin/products/" + id, { method: "PATCH", body: JSON.stringify(payload) });
+      await products();
+    }
+
+    async function editProduct(id, currentPrice, currentStock) {
+      const nextPrice = Number(prompt("নতুন দাম (BDT):", currentPrice));
+      if (!Number.isFinite(nextPrice) || nextPrice < 1) return;
+      const nextStock = Number(prompt("নতুন স্টক (0 দিলে Sold Out):", currentStock));
+      if (!Number.isFinite(nextStock) || nextStock < 0) return;
+      await patchProduct(id, { price: Math.round(nextPrice), stock: Math.round(nextStock), active: 1 });
     }
 
     async function deleteProduct(id) {
@@ -370,23 +399,4 @@
           })
         });
         prodMsg.textContent = "Saved!";
-        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
-        clearUploadedFiles();
-        await products();
-      } catch (e) {
-        prodMsg.textContent = e.message;
-      } finally {
-        saveProdBtn.disabled = false;
-        saveProdBtn.textContent = "Save product";
-      }
-    }
-
-    async function logout() {
-      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
-      location.reload();
-    }
-
-    api("/api/admin/orders").then(show).catch(() => {});
-  </script>
-</body>
-</html>
+        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput
