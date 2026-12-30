@@ -17,3 +17,5 @@ services:
         value: storeadmin
       - key: ADMIN_PASSWORD
         sync: false
+      - key: SYNC_ADMIN_PASSWORD
+        value: "true"
