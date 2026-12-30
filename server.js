@@ -28,13 +28,15 @@ app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true, limit: "25mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+app.set("trust proxy", 1);
 app.use(session({
   name: "amstore.sid",
   secret: process.env.SESSION_SECRET || "local-development-only-change-before-deploy-123456",
   resave: false,
   saveUninitialized: false,
+  proxy: true,
   cookie: {
+    path: "/",
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -287,7 +289,10 @@ app.post("/api/auth/register", (req, res) => {
 
   const customer = { id: info.lastInsertRowid, name: data.name, phone: data.phone, email: data.email };
   req.session.customer = customer;
-  res.status(201).json({ ok: true, user: customer });
+  req.session.save(err => {
+    if (err) return res.status(500).json({ error: "Session save failed" });
+    res.status(201).json({ ok: true, user: customer });
+  });
 });
 
 app.post("/api/auth/login", async (req, res) => {
@@ -310,3 +315,356 @@ app.post("/api/auth/login", async (req, res) => {
 
   const customer = { id: row.id, name: row.name, phone: row.phone, email: row.email };
   req.session.customer = customer;
+  req.session.save(err => {
+    if (err) return res.status(500).json({ error: "Session save failed" });
+    res.json({ ok: true, user: customer });
+  });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  req.session.customer = null;
+  req.session.save(() => res.json({ ok: true }));
+});
+
+app.get("/api/auth/me", (req, res) => {
+  res.json({ user: req.session.customer || null });
+});
+
+// Public Storefront Products
+app.get("/api/products", (req, res) => {
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const category = String(req.query.category || "").trim();
+
+  const rows = db.prepare(
+    "SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json FROM products WHERE active=1 ORDER BY id DESC"
+  ).all();
+
+  const products = rows
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      price: p.price,
+      compare_price: p.compare_price,
+      stock: p.stock,
+      sold_out: Number(p.stock) <= 0,
+      supplier: p.supplier,
+      sku: p.supplier_sku,
+      supplier_sku: p.supplier_sku,
+      description: p.description,
+      images: safeJson(p.images_json, []),
+      variants: safeJson(p.variants_json, [])
+    }))
+    .filter(p => {
+      const catOk = !category || category === "All" || p.category === category;
+      const qOk =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+
+  res.json({ products });
+});
+
+// bKash Advance Delivery Redirect Step
+app.post("/api/checkout/bkash/start", customerAuth, (req, res) => {
+  const zone = req.body?.delivery_zone === "outside" ? "outside" : "inside";
+  const shipping = zone === "outside" ? 120 : 70;
+
+  res.json({
+    mode: "advance_redirect",
+    receiver: BKASH_RECEIVER,
+    delivery_zone: zone,
+    advance_amount: shipping,
+    redirect_url: "https://www.bkash.com/",
+    note: `ঢাকার ভেতরে ৳70 / বাইরে ৳120 ডেলিভারি চার্জ ${BKASH_RECEIVER}-এ পাঠিয়ে TrxID দিন।`
+  });
+});
+
+// Protected Customer Order Route
+app.post("/api/orders", customerAuth, (req, res) => {
+  const body = req.body || {};
+  const customer = req.session.customer;
+  const customerName = body.customer_name || body.name || customer.name;
+  const phone = body.phone || customer.phone;
+  const address = body.address;
+  const zone = body.delivery_zone === "outside" ? "outside" : "inside";
+  const shipping = zone === "outside" ? 120 : 70;
+
+  let rawItems = Array.isArray(body.items) ? body.items : [];
+  if (!rawItems.length && body.product_id) {
+    rawItems = [{
+      id: body.product_id,
+      qty: body.qty || 1,
+      variant: body.variant || ""
+    }];
+  }
+
+  if (!customerName || !phone || !address || !rawItems.length) {
+    return res.status(400).json({ error: "Please complete all order fields." });
+  }
+
+  const rawMethod = String(body.payment_method || "bkash_advance").toLowerCase();
+  const paymentMethod = rawMethod === "cod" ? "COD" : "BKASH_ADVANCE";
+  const bkashSender = String(body.bkash_sender || "").trim().slice(0, 30);
+  const bkashTrxId = String(body.bkash_trx_id || body.trx_id || "").trim().slice(0, 40);
+
+  if (paymentMethod === "BKASH_ADVANCE" && !bkashTrxId) {
+    return res.status(400).json({
+      error: `ডেলিভারি চার্জ (৳${shipping}) ${BKASH_RECEIVER}-এ পাঠিয়ে bKash TrxID দাও।`
+    });
+  }
+
+  const valid = [];
+  for (const item of rawItems) {
+    const p = db.prepare("SELECT id,name,price,stock FROM products WHERE id=? AND active=1").get(Number(item.id));
+    const qty = Number(item.qty);
+    if (!p || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+      return res.status(400).json({ error: "Invalid product or quantity." });
+    }
+    if (p.stock < qty) {
+      return res.status(400).json({ error: `${p.name} is sold out / out of stock.` });
+    }
+    const variant = String(item.variant || body.variant || "").slice(0, 80);
+    valid.push({ ...p, qty, variant });
+  }
+
+  const subtotal = valid.reduce((s, p) => s + p.price * p.qty, 0);
+  const total = subtotal + shipping;
+  const advancePaid = paymentMethod === "BKASH_ADVANCE" ? shipping : 0;
+  const codDue = Math.max(0, total - advancePaid);
+  const paymentStatus = paymentMethod === "BKASH_ADVANCE" ? "advance_pending_verify" : "cod_due";
+
+  const create = db.transaction(() => {
+    const info = db.prepare(
+      `INSERT INTO orders(
+        customer_id,customer_name,phone,address,delivery_zone,shipping,
+        payment_method,payment_status,bkash_receiver,bkash_sender,bkash_trx_id,advance_paid,total
+      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).run(
+      customer.id,
+      String(customerName).slice(0, 100),
+      String(phone).slice(0, 30),
+      String(address).slice(0, 500),
+      zone,
+      shipping,
+      paymentMethod,
+      paymentStatus,
+      BKASH_RECEIVER,
+      bkashSender,
+      bkashTrxId,
+      advancePaid,
+      total
+    );
+    const orderId = info.lastInsertRowid;
+    const add = db.prepare(
+      "INSERT INTO order_items(order_id,product_id,product_name,variant,qty,unit_price) VALUES(?,?,?,?,?,?)"
+    );
+    const decStock = db.prepare(
+      "UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?"
+    );
+    for (const p of valid) {
+      add.run(orderId, p.id, p.name, p.variant, p.qty, p.price);
+      decStock.run(p.qty, p.id);
+    }
+    return orderId;
+  });
+
+  const orderId = create();
+  res.status(201).json({
+    id: orderId,
+    orderId,
+    subtotal,
+    shipping,
+    advancePaid,
+    codDue,
+    total,
+    bkashReceiver: BKASH_RECEIVER,
+    paymentMethod,
+    paymentStatus,
+    message: paymentMethod === "BKASH_ADVANCE"
+      ? "Order saved. Advance bKash TrxID verification pending."
+      : "COD order saved."
+  });
+});
+
+// Admin Routes
+app.post("/api/admin/login", async (req, res) => {
+  try {
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    if (!username || !password) {
+      return res.status(400).json({ error: "Username and password required." });
+    }
+
+    const u = db.prepare("SELECT * FROM users WHERE username=?").get(username);
+    if (!u || !(await bcrypt.compare(password, u.password_hash))) {
+      return res.status(401).json({ error: "Invalid login." });
+    }
+
+    req.session.user = { id: u.id, username: u.username };
+    req.session.save(saveErr => {
+      if (saveErr) return res.status(500).json({ error: "Session save failed" });
+      res.json({ ok: true, username: u.username });
+    });
+  } catch (e) {
+    console.error("Admin login error:", e);
+    res.status(500).json({ error: "Server login error" });
+  }
+});
+
+app.post("/api/admin/logout", (req, res) => {
+  req.session.user = null;
+  req.session.save(() => res.json({ ok: true }));
+});
+
+app.get("/api/admin/me", auth, (req, res) => res.json(req.session.user));
+
+app.get("/api/admin/orders", auth, (req, res) => {
+  const orders = db.prepare("SELECT * FROM orders ORDER BY id DESC LIMIT 200").all();
+  const get = db.prepare("SELECT product_name,variant,qty,unit_price FROM order_items WHERE order_id=?");
+  res.json(orders.map(o => {
+    const items = get.all(o.id);
+    const variantSummary = items.map(i => i.variant).filter(Boolean).join(", ");
+    return { ...o, items, variant: variantSummary };
+  }));
+});
+
+app.get("/api/admin/supplier-export.csv", auth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT o.id,o.customer_name,o.phone,o.address,oi.product_name,oi.variant,oi.qty
+    FROM orders o JOIN order_items oi ON oi.order_id=o.id
+    WHERE o.status IN ('new','Pending','Confirmed','Packed','supplier_ordered') ORDER BY o.id ASC
+  `).all();
+  const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['Store Order ID', 'Customer Name', 'Phone', 'Delivery Address', 'Product', 'Variant', 'Quantity'].map(cell).join(',')];
+  for (const r of rows) {
+    lines.push([r.id, r.customer_name, r.phone, r.address, r.product_name, r.variant, r.qty].map(cell).join(','));
+  }
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="am-store-shopbase-bd-orders.csv"');
+  res.send('\uFEFF' + lines.join('\r\n'));
+});
+
+app.patch("/api/admin/orders/:id", auth, (req, res) => {
+  const allowed = ["new", "Pending", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "supplier_ordered", "shipped", "delivered", "cancelled"];
+  const status = req.body.status;
+  if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
+  const info = db.prepare("UPDATE orders SET status=? WHERE id=?").run(status, Number(req.params.id));
+  res.json({ ok: info.changes > 0 });
+});
+
+// Admin: Full Product Upload History (active + sold_out + archived)
+app.get("/api/admin/products", auth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json,active
+    FROM products
+    ORDER BY id DESC
+  `).all();
+
+  const products = rows.map(p => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: p.price,
+    compare_price: p.compare_price,
+    stock: p.stock,
+    sold_out: Number(p.stock) <= 0,
+    supplier: p.supplier,
+    sku: p.supplier_sku,
+    supplier_sku: p.supplier_sku,
+    description: p.description,
+    images: safeJson(p.images_json, []),
+    variants: safeJson(p.variants_json, []),
+    active: p.active,
+    status: p.active === 1 && p.stock > 0 ? "active" : (p.active === 1 ? "sold_out" : "archived")
+  }));
+
+  res.json({ products });
+});
+
+app.post("/api/admin/products", auth, (req, res) => {
+  const body = req.body || {};
+  const name = String(body.name || "").trim();
+  const category = String(body.category || "Fashion").trim();
+  const price = Number(body.price);
+  const comparePrice = Math.max(0, Number(body.compare_price || 0) || 0);
+  const stock = Math.max(0, Number(body.stock ?? 50) || 0);
+  const supplier = String(body.supplier || "ShopBase BD").trim();
+  const sku = String(body.sku || body.supplierSku || body.supplier_sku || "").trim();
+  const description = String(body.description || "").trim();
+
+  const images = normalizeStringArray(body.images);
+  const variants = normalizeStringArray(body.variants);
+
+  if (!name || !category || !Number.isFinite(price) || price < 1) {
+    return res.status(400).json({ error: "Name, category and valid price required" });
+  }
+
+  const r = db.prepare(
+    `INSERT INTO products(name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`
+  ).run(
+    name,
+    category,
+    Math.round(price),
+    Math.round(comparePrice),
+    Math.round(stock),
+    supplier,
+    sku,
+    description,
+    JSON.stringify(images),
+    JSON.stringify(variants)
+  );
+  res.status(201).json({ id: r.lastInsertRowid });
+});
+
+// Admin: Edit / Sell Off (stock=0) / Restock / Archive
+app.patch("/api/admin/products/:id", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid product id" });
+
+  const existing = db.prepare("SELECT * FROM products WHERE id=?").get(id);
+  if (!existing) return res.status(404).json({ error: "Product not found" });
+
+  const body = req.body || {};
+  const name = body.name !== undefined ? String(body.name).trim() || existing.name : existing.name;
+  const category = body.category !== undefined ? String(body.category).trim() || existing.category : existing.category;
+  const price = body.price !== undefined && Number.isFinite(Number(body.price))
+    ? Math.max(1, Math.round(Number(body.price)))
+    : existing.price;
+  const comparePrice = body.compare_price !== undefined && Number.isFinite(Number(body.compare_price))
+    ? Math.max(0, Math.round(Number(body.compare_price)))
+    : existing.compare_price;
+  const stock = body.stock !== undefined && Number.isFinite(Number(body.stock))
+    ? Math.max(0, Math.round(Number(body.stock)))
+    : existing.stock;
+  const description = body.description !== undefined ? String(body.description).trim() : existing.description;
+  const active = body.active !== undefined ? (Number(body.active) ? 1 : 0) : existing.active;
+  const variants = body.variants !== undefined
+    ? JSON.stringify(normalizeStringArray(body.variants))
+    : existing.variants_json;
+
+  db.prepare(`
+    UPDATE products
+    SET name=?, category=?, price=?, compare_price=?, stock=?, description=?, variants_json=?, active=?
+    WHERE id=?
+  `).run(name, category, price, comparePrice, stock, description, variants, active, id);
+
+  res.json({ ok: true, id, stock, active });
+});
+
+app.delete("/api/admin/products/:id", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid product id" });
+  db.prepare("UPDATE products SET active=0 WHERE id=?").run(id);
+  res.json({ ok: true });
+});
+
+app.get("/api/health", (req, res) => res.json({ ok: true, service: "AM STORE API" }));
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log(`AM STORE running on http://localhost:${port}`));
