@@ -1,16 +1,244 @@
-<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AMSTOREBD Admin</title><style>
-body{font-family:system-ui;background:#f4f5f7;margin:0;color:#101828}.top{background:#101828;color:white;padding:18px 6%;display:flex;justify-content:space-between}.wrap{max-width:1100px;margin:28px auto;padding:0 16px}.box{background:white;padding:20px;border-radius:13px;margin:14px 0;border:1px solid #e5e7eb}input,select,textarea{padding:10px;border:1px solid #ccd0d8;border-radius:7px;width:100%;margin:6px 0 12px;box-sizing:border-box}button{padding:10px 15px;background:#101828;color:white;border:0;border-radius:7px;cursor:pointer}.row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.order{border-top:1px solid #eee;padding:14px 0}.muted{color:#667085;font-size:13px}@media(max-width:650px){.row{grid-template-columns:1fr}}
-</style></head><body><div class="top"><b>AMSTOREBD · ADMIN</b><button onclick="logout()">Logout</button></div><main class="wrap"><section class="box" id="loginBox"><h2>Admin login</h2><input id="username" placeholder="Username"><input id="password" type="password" placeholder="Password"><button onclick="login()">Login</button><p class="muted">Credentials .env ফাইলে সেট করুন।</p><div id="loginMsg"></div></section>
-<div id="dashboard" style="display:none"><section class="box"><h2>Orders</h2><p class="muted">ShopBase BD-তে ম্যানুয়ালি সাবমিট করার জন্য নতুন অর্ডারগুলো CSV হিসেবে export করুন।</p><button onclick="exportSupplierCsv()">Export supplier CSV</button> <a href="https://shopbasebd.com/" target="_blank" rel="noopener">Open ShopBase BD</a><div id="orders">Loading…</div></section><section class="box"><h2>Add product</h2><div class="row"><div><label>Product name</label><input id="pname"></div><div><label>Category</label><select id="pcat"><option>Fashion</option><option>Gadgets</option><option>Lifestyle</option></select></div><div><label>Price (BDT)</label><input id="pprice" type="number"></div><div><label>Supplier name</label><input id="psupplier" value="ShopBase BD"></div><div><label>Supplier SKU / product code</label><input id="psku"></div><div><label>Description</label><input id="pdesc"></div></div><button onclick="addProduct()">Save product</button><div id="pmsg"></div></section></div></main>
-<script>
-async function api(url,opts={}){let r=await fetch(url,{headers:{'Content-Type':'application/json',...(opts.headers||{})},...opts});let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
-async function login(){try{await api('/api/admin/login',{method:'POST',body:JSON.stringify({username:username.value,password:password.value})});show()}catch(e){loginMsg.textContent=e.message}}
-async function show(){loginBox.style.display='none';dashboard.style.display='block';await orders()}
-function exportSupplierCsv(){location.href='/api/admin/supplier-export.csv'}
-async function orders(){let data=await api('/api/admin/orders');document.querySelector('#orders').innerHTML=data.length?data.map(o=>`<div class="order"><b>Order #${o.id} · ৳${o.total}</b><p>${safe(o.customer_name)} · ${safe(o.phone)}<br>${safe(o.address)}</p><p>${o.items.map(i=>safe(i.product_name)+' × '+i.qty).join(', ')}</p><p>Payment: ${o.payment_method} (${o.payment_status}) · Status: <b>${o.status}</b></p><select id="s${o.id}">${['new','supplier_ordered','shipped','delivered','cancelled'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select> <button onclick="status(${o.id})">Update status</button></div>`).join(''):'No orders yet.'}
-function safe(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function status(id){try{await api('/api/admin/orders/'+id,{method:'PATCH',body:JSON.stringify({status:document.querySelector('#s'+id).value})});await orders()}catch(e){alert(e.message)}}
-async function addProduct(){try{await api('/api/admin/products',{method:'POST',body:JSON.stringify({name:pname.value,category:pcat.value,price:Number(pprice.value),supplier:psupplier.value,supplierSku:psku.value,description:pdesc.value})});pmsg.textContent='Product saved.'}catch(e){pmsg.textContent=e.message}}
-async function logout(){await api('/api/admin/logout',{method:'POST'});location.reload()}
-api('/api/admin/me').then(show).catch(()=>{});
-</script></body></html>
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AMSTOREBD Admin</title>
+  <style>
+    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --card:#fff; --line:#e4e7ec; }
+    * { box-sizing:border-box; }
+    body { font-family:system-ui,-apple-system,sans-serif; background:var(--bg); margin:0; color:var(--ink); }
+    .top { background:var(--ink); color:#fff; padding:14px 6%; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:18px; }
+    .brand span { background:var(--accent); color:#fff; padding:3px 7px; border-radius:6px; font-size:12px; }
+    .wrap { max-width:1060px; margin:24px auto; padding:0 16px; }
+    .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
+    h2 { margin:0 0 8px; font-size:20px; }
+    .muted { color:var(--muted); font-size:14px; margin:0 0 14px; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    @media (max-width:720px){ .grid { grid-template-columns:1fr; } }
+    label { display:block; font-size:13px; font-weight:600; margin-bottom:5px; }
+    input, select, textarea { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; background:#fff; }
+    textarea { min-height:84px; resize:vertical; }
+    .full { grid-column:1 / -1; }
+    button { background:var(--ink); color:#fff; border:0; padding:10px 16px; border-radius:8px; font-weight:600; cursor:pointer; }
+    button.primary { background:var(--accent); }
+    button.secondary { background:#eef2f6; color:var(--ink); }
+    .row-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:12px; }
+    .preview { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .preview img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f8fafc; }
+    .order-card, .prod-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; background:#fcfcfd; }
+    .prod-row { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    .prod-meta { display:flex; gap:12px; align-items:center; }
+    .prod-meta img { width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
+    .msg { margin-top:10px; font-size:14px; font-weight:600; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">AMSTOREBD <span>ADMIN</span></div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <a href="/" target="_blank" style="color:#fff;text-decoration:none;font-size:14px;">Storefront</a>
+      <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <section id="loginBox" class="box" style="max-width:420px;margin:40px auto;">
+      <h2>Admin Login</h2>
+      <p class="muted">Render Environment-এ সেট করা ইউজারনেম ও পাসওয়ার্ড দাও।</p>
+      <div style="margin-bottom:10px;"><label>Username</label><input id="username" autocomplete="username"></div>
+      <div style="margin-bottom:12px;"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div>
+      <button class="primary" onclick="login()">Login</button>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <div id="dashboard" style="display:none;">
+      <section class="box">
+        <h2>Orders</h2>
+        <p class="muted">ShopBase BD-তে ম্যানুয়ালি সাবমিট করার জন্য নতুন অর্ডারগুলো CSV হিসেবে export করো।</p>
+        <div class="row-actions">
+          <button onclick="exportSupplierCsv()">Export supplier CSV</button>
+          <a href="https://shopbasebd.com" target="_blank" rel="noopener">Open ShopBase BD</a>
+        </div>
+        <div id="orders"></div>
+      </section>
+
+      <section class="box">
+        <h2>Add product</h2>
+        <p class="muted">ছবির URL দিলে (প্রতি লাইনে ১টা) স্টোরফ্রন্টে গ্যালারি, ডিসকাউন্ট ব্যাজ ও ভ্যারিয়েন্ট দেখাবে।</p>
+        <div class="grid">
+          <div><label>Product name</label><input id="pname" placeholder="যেমন: Royal Oud Attar 6ml"></div>
+          <div>
+            <label>Category</label>
+            <select id="category">
+              <option value="Fashion">Fashion</option>
+              <option value="Attar & Perfumes">Attar &amp; Perfumes</option>
+              <option value="Watches">Watches</option>
+              <option value="Accessories">Accessories</option>
+              <option value="Electronics">Electronics</option>
+            </select>
+          </div>
+          <div><label>Price (BDT)</label><input id="price" type="number" min="1" placeholder="650"></div>
+          <div><label>Old / MRP Price (BDT)</label><input id="compare_price" type="number" min="0" placeholder="990"></div>
+          <div><label>Stock</label><input id="stock" type="number" min="0" value="50"></div>
+          <div><label>Supplier name</label><input id="supplier" value="ShopBase BD"></div>
+          <div><label>Supplier SKU / product code</label><input id="sku" placeholder="SB-ATTAR-06"></div>
+          <div><label>Variants (comma separated)</label><input id="variants" placeholder="3ml, 6ml, 12ml"></div>
+          <div class="full">
+            <label>Image URLs (one per line — permanent CDN/Drive/GitHub links)</label>
+            <textarea id="images" oninput="renderPreview()" placeholder="https://example.com/pic1.jpg&#10;https://example.com/pic2.jpg"></textarea>
+            <div id="preview" class="preview"></div>
+          </div>
+          <div class="full"><label>Description</label><textarea id="description" placeholder="সংক্ষিপ্ত বিবরণ, কাপড়/ঘ্রাণ ও ডেলিভারি নোট"></textarea></div>
+        </div>
+        <div class="row-actions">
+          <button class="primary" onclick="addProduct()">Save product</button>
+          <span id="prodMsg" class="msg"></span>
+        </div>
+      </section>
+
+      <section class="box">
+        <h2>Products</h2>
+        <div id="products"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function safe(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    async function api(url, opts = {}) {
+      const r = await fetch(url, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    function renderPreview() {
+      const urls = images.value.split(/[\n,]+/).map(s => s.trim()).filter(u => /^https?:\/\//i.test(u));
+      preview.innerHTML = urls.map(u => `<img src="${safe(u)}" alt="preview" onerror="this.style.opacity='.25'">`).join("");
+    }
+
+    async function login() {
+      loginMsg.textContent = "";
+      try {
+        await api("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({ username: username.value.trim(), password: password.value })
+        });
+        await show();
+      } catch (e) {
+        loginMsg.textContent = e.message;
+      }
+    }
+
+    async function show() {
+      loginBox.style.display = "none";
+      dashboard.style.display = "block";
+      logoutBtn.style.display = "inline-block";
+      await Promise.all([orders(), products()]);
+    }
+
+    function exportSupplierCsv() {
+      location.href = "/api/admin/supplier-export.csv";
+    }
+
+    async function orders() {
+      const data = await api("/api/admin/orders");
+      const list = Array.isArray(data) ? data : (data.orders || []);
+      if (!list.length) {
+        ordersEl.textContent = "No orders yet.";
+        return;
+      }
+      ordersEl.innerHTML = list.map(o => `
+        <div class="order-card">
+          <b>#${safe(o.id)}</b> — ${safe(o.customer_name || "")} (${safe(o.phone || "")}) — ৳${safe(o.total || 0)}
+          <div class="muted">${safe(o.address || "")} | Variant: ${safe(o.variant || "-")}</div>
+          <select id="st_${o.id}">
+            ${["Pending","Confirmed","Packed","Shipped","Delivered","Cancelled"].map(st =>
+              `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
+            ).join("")}
+          </select>
+          <button class="secondary" onclick="status(${o.id})">Update</button>
+        </div>
+      `).join("");
+    }
+    const ordersEl = document.getElementById("orders");
+
+    async function status(id) {
+      const st = document.getElementById("st_" + id).value;
+      await api("/api/admin/orders/" + id, { method: "PATCH", body: JSON.stringify({ status: st }) });
+      await orders();
+    }
+
+    async function products() {
+      const data = await api("/api/products").catch(() => ({ products: [] }));
+      const list = Array.isArray(data) ? data : (data.products || []);
+      const box = document.getElementById("products");
+      if (!list.length) {
+        box.textContent = "No products yet.";
+        return;
+      }
+      box.innerHTML = list.map(p => {
+        const imgs = Array.isArray(p.images) ? p.images : [];
+        const thumb = imgs[0] || "";
+        return `
+          <div class="prod-card">
+            <div class="prod-row">
+              <div class="prod-meta">
+                ${thumb ? `<img src="${safe(thumb)}" alt="">` : ""}
+                <div>
+                  <b>${safe(p.name)}</b> <span class="muted">(${safe(p.category || "")})</span><br>
+                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? "-")} | SKU: ${safe(p.sku || "-")}</span>
+                </div>
+              </div>
+              <button class="secondary" onclick="deleteProduct(${p.id})">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function deleteProduct(id) {
+      await api("/api/admin/products/" + id, { method: "DELETE" });
+      await products();
+    }
+
+    async function addProduct() {
+      prodMsg.textContent = "";
+      const imgs = images.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const vars = variants.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      try {
+        await api("/api/admin/products", {
+          method: "POST",
+          body: JSON.stringify({
+            name: pname.value.trim(),
+            category: category.value,
+            price: Number(price.value),
+            compare_price: Number(compare_price.value || 0),
+            stock: Number(stock.value || 0),
+            supplier: supplier.value.trim() || "ShopBase BD",
+            sku: sku.value.trim(),
+            variants: vars,
+            images: imgs,
+            description: description.value.trim()
+          })
+        });
+        prodMsg.textContent = "Saved!";
+        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; variants.value = ""; images.value = ""; description.value = "";
+        preview.innerHTML = "";
+        await products();
+      } catch (e) {
+        prodMsg.textContent = e.message;
+      }
+    }
+
+    async function logout() {
+      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
+      location.reload
