@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>AMSTOREBD — Fast COD &amp; bKash Store</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
   <style>
     :root {
       --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606;
@@ -671,8 +673,8 @@
       }
 
       if (currentUser) {
-        if (!document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name || "";
-        if (!document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone || "";
+        if (currentUser.name && !document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name;
+        if (currentUser.phone && !document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone;
       }
 
       document.getElementById("orderMsg").textContent = "";
@@ -681,26 +683,26 @@
       document.getElementById("orderModal").classList.add("open");
     }
 
-    function closeModal() {
-      document.getElementById("orderModal").classList.remove("open");
-    }
-
     function setMainImg(el, url) {
       document.getElementById("mMainImg").src = url;
-      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
+      document.querySelectorAll("#mGallery img").forEach(img => img.classList.remove("active"));
       el.classList.add("active");
     }
 
-    function pickSize(el, s) {
-      selectedSize = s;
+    function pickSize(el, val) {
+      selectedSize = val;
       document.querySelectorAll("#mSizes .var-btn").forEach(b => b.classList.remove("active"));
       el.classList.add("active");
     }
 
-    function pickColor(el, c) {
-      selectedColor = c;
+    function pickColor(el, val) {
+      selectedColor = val;
       document.querySelectorAll("#mColors .var-btn").forEach(b => b.classList.remove("active"));
       el.classList.add("active");
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("open");
     }
 
     function togglePaymentBox() {
@@ -712,38 +714,36 @@
     function updateTotal() {
       if (!activeProduct) return;
       const subtotal = Number(activeProduct.price || 0);
-      const shipping = document.getElementById("cZone").value === "inside" ? 70 : 120;
-      const total = subtotal + shipping;
+      const zone = document.getElementById("cZone").value;
+      const shipping = zone === "outside" ? 120 : 70;
       const method = document.getElementById("cPayment").value;
       const advance = method === "bkash_advance" ? shipping : 0;
+      const total = subtotal + shipping;
       const codDue = Math.max(0, total - advance);
+
+      document.getElementById("bkashDueText").textContent = "৳" + shipping;
       document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
       document.getElementById("sumShipping").textContent = "৳" + shipping;
       document.getElementById("sumAdvance").textContent = "৳" + advance;
       document.getElementById("sumCod").textContent = "৳" + codDue;
-      document.getElementById("bkashDueText").textContent = "৳" + shipping;
       document.getElementById("mTotal").textContent = "৳" + total;
     }
 
     async function startBkashRedirect() {
       const zone = document.getElementById("cZone").value;
-      try {
-        const r = await fetch("/api/checkout/bkash/start", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delivery_zone: zone })
-        });
-        if (r.status === 401) {
-          pendingOrderAfterAuth = true;
-          openAuthModal("login");
-          return;
-        }
-        const d = await r.json().catch(() => ({}));
-        window.open(d.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
-      } catch {
-        window.open("https://www.bkash.com/", "_blank", "noopener");
+      const r = await fetch("/api/checkout/bkash/start", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery_zone: zone })
+      });
+      if (r.status === 401) {
+        pendingOrderAfterAuth = false;
+        openAuthModal("login");
+        return;
       }
+      const d = await r.json().catch(() => ({}));
+      window.open(d.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
     }
 
     async function submitOrder() {
@@ -752,16 +752,18 @@
       msg.textContent = "";
 
       const payload = {
-        product_id: activeProduct.id,
-        qty: 1,
-        variant: [selectedSize, selectedColor].filter(Boolean).join(" / "),
         customer_name: document.getElementById("cName").value.trim(),
         phone: document.getElementById("cPhone").value.trim(),
         delivery_zone: document.getElementById("cZone").value,
         address: document.getElementById("cAddress").value.trim(),
         payment_method: document.getElementById("cPayment").value,
         bkash_sender: document.getElementById("bkashSender").value.trim(),
-        bkash_trx_id: document.getElementById("bkashTrxId").value.trim()
+        bkash_trx_id: document.getElementById("bkashTrxId").value.trim(),
+        items: [{
+          id: activeProduct.id,
+          qty: 1,
+          variant: [selectedSize && `Size: ${selectedSize}`, selectedColor && `Colour: ${selectedColor}`].filter(Boolean).join(", ")
+        }]
       };
 
       const btn = document.getElementById("submitOrderBtn");
@@ -774,14 +776,15 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
-        const data = await r.json().catch(() => ({}));
         if (r.status === 401) {
           pendingOrderAfterAuth = true;
           openAuthModal("login");
+          document.getElementById("authMsg").textContent = "Order confirm korte age Login ba Register korun.";
           return;
         }
-        if (!r.ok) throw new Error(data.error || "Order failed");
-        msg.textContent = `Order #${data.orderId} confirmed! (${data.message || "Saved"})`;
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || "Order failed");
+        msg.textContent = `Order #${d.orderId} confirmed! Total: ৳${d.total}`;
         document.getElementById("bkashTrxId").value = "";
         await loadProducts();
       } catch (err) {
