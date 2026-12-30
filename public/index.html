@@ -7,44 +7,30 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
   <style>
-    :root {
-      --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606;
-      --accent-dark:#d94800; --card:#fff; --line:#e4e7ec; --badge:#fff1e8;
-    }
+    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --accent-dark:#d94800; --card:#fff; --line:#e4e7ec; --badge:#fff1e8; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
 
     header { position:sticky; top:0; z-index:50; background:#fff; border-bottom:1px solid var(--line); }
     .topbar { background:var(--accent); color:#fff; font-size:12px; padding:6px 5%; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
     .topbar a { color:#fff; text-decoration:none; }
-    .nav { max-width:1220px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+    .nav { max-width:1220px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 
+    .drawer-toggle { border:1px solid var(--line); background:#fff; color:var(--ink); padding:8px 11px; border-radius:8px; font-weight:800; cursor:pointer; }
     .brand-logo { display:inline-flex; align-items:center; gap:9px; text-decoration:none; flex-shrink:0; animation:logoFade .35s ease-out; }
     .brand-text { display:flex; align-items:baseline; gap:4px; }
     .brand-text strong { font-size:20px; font-weight:900; letter-spacing:-.5px; color:var(--ink); }
     .brand-text strong span { color:var(--accent); }
     .brand-text small { font-size:11px; font-weight:800; padding:1px 6px; border-radius:4px; background:var(--badge); color:var(--accent); }
-    @keyframes logoFade {
-      from { opacity:0; transform:translateY(-4px); }
-      to { opacity:1; transform:translateY(0); }
-    }
+    @keyframes logoFade { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
 
-    .search-box-wrap { position:relative; flex:1; min-width:220px; }
+    .search-box-wrap { position:relative; flex:1; min-width:210px; }
     .search-wrap { display:flex; background:#f2f4f7; border-radius:10px; overflow:hidden; border:1px solid transparent; }
     .search-wrap:focus-within { border-color:var(--accent); background:#fff; }
     .search-wrap input { flex:1; border:0; background:transparent; padding:10px 14px; font:inherit; outline:none; }
-    .search-wrap button { border:0; background:var(--accent); color:#fff; padding:0 18px; font-weight:700; cursor:pointer; }
-
-    .search-suggest {
-      position:absolute; top:calc(100% + 6px); left:0; right:0;
-      background:#fff; border:1px solid var(--line); border-radius:12px;
-      box-shadow:0 14px 34px rgba(16,24,40,.14); z-index:160;
-      max-height:380px; overflow-y:auto;
-    }
-    .suggest-item {
-      display:flex; align-items:center; gap:10px; padding:10px 12px;
-      cursor:pointer; border-bottom:1px solid #f2f4f7;
-    }
+    .search-wrap button { border:0; background:var(--accent); color:#fff; padding:0 16px; font-weight:700; cursor:pointer; }
+    .search-suggest { position:absolute; top:calc(100% + 6px); left:0; right:0; background:#fff; border:1px solid var(--line); border-radius:12px; box-shadow:0 14px 34px rgba(16,24,40,.14); z-index:160; max-height:380px; overflow-y:auto; }
+    .suggest-item { display:flex; align-items:center; gap:10px; padding:10px 12px; cursor:pointer; border-bottom:1px solid #f2f4f7; }
     .suggest-item:last-child { border-bottom:0; }
     .suggest-item:hover, .suggest-item.active { background:#fff7ed; }
     .suggest-item img { width:44px; height:44px; object-fit:cover; border-radius:8px; background:#f2f4f7; flex-shrink:0; }
@@ -62,40 +48,37 @@
     .user-icon-btn { border:0; background:transparent; color:var(--ink); display:inline-flex; align-items:center; gap:7px; padding:6px 10px; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; }
     .user-icon-btn:hover { background:#f2f4f7; }
 
-    .cats { max-width:1220px; margin:14px auto 0; padding:0 16px; display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+    .drawer-backdrop { position:fixed; inset:0; background:rgba(16,24,40,.45); display:none; z-index:190; }
+    .drawer-backdrop.open { display:block; }
+    .side-drawer { position:fixed; top:0; left:-285px; width:275px; height:100vh; background:#fff; border-right:1px solid var(--line); z-index:200; padding:16px; overflow:auto; transition:left .2s ease; box-shadow:0 12px 30px rgba(16,24,40,.16); }
+    .side-drawer.open { left:0; }
+    .side-item { width:100%; border:0; background:transparent; text-align:left; padding:10px 12px; border-radius:10px; font:inherit; font-size:14px; font-weight:600; color:var(--ink); cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
+    .side-item:hover, .side-item.active { background:#fff7ed; color:var(--accent); }
+    .side-divider { height:1px; background:var(--line); margin:10px 0; }
+    .side-badge { font-size:11px; font-weight:800; background:#f2f4f7; padding:2px 7px; border-radius:999px; }
+
+    .cats { max-width:1220px; margin:12px auto 0; padding:0 16px 4px; display:flex; gap:8px; overflow-x:auto; position:relative; z-index:2; }
     .cat-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 14px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
     .cat-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
 
-    .hero { max-width:1220px; margin:14px auto; padding:0 16px; }
-    .hero-card {
-      background:linear-gradient(120deg, #101828 0%, #1d2939 60%, #f85606 180%);
-      color:#fff; border-radius:16px; padding:24px; display:flex; align-items:center;
-      justify-content:space-between; gap:16px; flex-wrap:wrap;
-    }
+    .hero, .subcats-wrap, main { max-width:1220px; margin:14px auto 0; padding:0 16px; position:relative; z-index:1; }
+    .hero-card { background:linear-gradient(120deg,#101828 0%,#1d2939 60%,#f85606 180%); color:#fff; border-radius:16px; padding:24px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
     .hero-card h1 { margin:0 0 6px; font-size:26px; }
     .hero-card p { margin:0; color:#e4e7ec; font-size:14px; }
     .cod-pill { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); padding:8px 14px; border-radius:10px; font-size:13px; font-weight:600; }
 
-    .subcats-wrap { max-width:1220px; margin:12px auto 0; padding:0 16px; }
-    .subcat-section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:12px; }
-    .subcat-head { font-size:14px; font-weight:800; margin:0 0 10px; color:var(--ink); }
-    .subcat-row { display:flex; gap:10px; overflow-x:auto; padding-bottom:4px; }
-    .subcat-card {
-      min-width:92px; max-width:92px; border:1px solid var(--line); border-radius:12px;
-      padding:8px 6px; background:#fcfcfd; cursor:pointer; display:flex; flex-direction:column;
-      align-items:center; gap:6px; text-align:center; flex-shrink:0;
-    }
-    .subcat-card:hover, .subcat-card.active { border-color:var(--accent); background:#fff7ed; }
-    .subcat-card img { width:44px; height:44px; object-fit:contain; border-radius:8px; background:#f8fafc; }
-    .subcat-card span { font-size:11px; font-weight:700; line-height:1.25; color:var(--ink); }
-    .subcat-count { font-size:10px; color:var(--muted); font-weight:700; align-self:flex-end; }
+    .winter-group { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:16px; }
+    .winter-banner { text-align:center; font-weight:900; font-size:17px; padding:10px 14px; border-radius:12px; margin-bottom:14px; color:#d94800; border:1px solid #f5d0fe; background:linear-gradient(90deg,#ffd6e7 0%,#eef2ff 50%,#cffafe 100%); }
+    .subcat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(102px,1fr)); gap:10px; }
+    .subcat-tile { position:relative; border:1.5px solid #bae6fd; border-radius:12px; padding:10px 6px 8px; background:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; transition:transform .12s ease, border-color .12s ease, background .12s ease; }
+    .subcat-tile:hover, .subcat-tile.active { border-color:var(--accent); background:#fff7ed; transform:translateY(-1px); }
+    .subcat-badge { position:absolute; top:5px; right:6px; font-size:10px; font-weight:800; color:#475467; background:#f2f4f7; padding:1px 6px; border-radius:999px; }
+    .subcat-tile img { width:56px; height:56px; object-fit:contain; border-radius:8px; background:#f8fafc; }
+    .subcat-tile span { font-size:11.5px; font-weight:700; line-height:1.25; color:var(--ink); }
 
-    main { max-width:1220px; margin:18px auto 48px; padding:0 16px; }
+    main { margin-bottom:48px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px; }
-    .card {
-      background:var(--card); border:1px solid var(--line); border-radius:12px;
-      overflow:hidden; display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease;
-    }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease; }
     .card:hover { transform:translateY(-2px); box-shadow:0 10px 24px rgba(16,24,40,.08); }
     .thumb-wrap { position:relative; aspect-ratio:1/1; background:#f8fafc; overflow:hidden; }
     .thumb-wrap img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -107,15 +90,17 @@
     .price { font-size:18px; font-weight:900; color:var(--accent); }
     .old-price { font-size:12px; color:var(--muted); text-decoration:line-through; }
     .meta { font-size:12px; color:var(--muted); }
-    .buy-btn { margin-top:auto; width:100%; border:0; background:var(--ink); color:#fff; padding:10px; border-radius:8px; font-weight:700; cursor:pointer; }
+    .card-actions { display:flex; gap:6px; margin-top:auto; }
+    .buy-btn { flex:1; border:0; background:var(--ink); color:#fff; padding:10px; border-radius:8px; font-weight:700; cursor:pointer; }
     .buy-btn:hover:not(:disabled) { background:var(--accent-dark); }
     .buy-btn:disabled { background:#94a3b8; cursor:not-allowed; }
+    .mini-btn { border:1px solid var(--line); background:#fff; border-radius:8px; padding:0 10px; cursor:pointer; font-weight:700; }
     .admin-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
     .admin-btn { border:1px solid var(--line); background:#f8fafc; color:var(--ink); padding:5px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer; }
     .admin-btn.sell { background:#fef3c7; color:#92400e; border-color:#fde68a; }
     .admin-btn.restock { background:#dcfce7; color:#166534; border-color:#bbf7d0; }
 
-    .modal-bg { position:fixed; inset:0; background:rgba(16,24,40,.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:100; }
+    .modal-bg { position:fixed; inset:0; background:rgba(16,24,40,.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:220; }
     .modal-bg.open { display:flex; }
     .modal { background:#fff; border-radius:16px; max-width:640px; width:100%; max-height:92vh; overflow:auto; padding:20px; }
     #mMainImg { width:100%; height:380px; max-height:58vh; object-fit:contain; border-radius:10px; background:#f8fafc; margin-bottom:8px; }
@@ -145,25 +130,44 @@
   </style>
 </head>
 <body>
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <aside id="sideDrawer" class="side-drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <strong>AMSTOREBD Menu</strong>
+      <button type="button" onclick="toggleDrawer(false)" style="border:0;background:#f2f4f7;border-radius:8px;padding:4px 8px;cursor:pointer;">✕</button>
+    </div>
+    <button type="button" class="side-item" onclick="sideAction('home')">🏠 হোম</button>
+    <button type="button" class="side-item" onclick="sideAction('profile')">👤 প্রোফাইল</button>
+    <button type="button" class="side-item" onclick="sideAction('products')">📁 সকল প্রোডাক্ট</button>
+    <button type="button" class="side-item" onclick="sideAction('videos')">🎥 প্রোডাক্টের ভিডিও</button>
+    <button type="button" class="side-item" onclick="sideAction('favorites')">❤️ ফেভারিট প্রোডাক্ট <span id="favCount" class="side-badge">0</span></button>
+    <button type="button" class="side-item" onclick="sideAction('stockout')">🚫 স্টকআউট প্রোডাক্ট</button>
+    <button type="button" class="side-item" onclick="sideAction('cart')">🛒 কার্ট লিস্ট <span id="cartCount" class="side-badge">0</span></button>
+    <div id="adminSideGroup" style="display:none;">
+      <div class="side-divider"></div>
+      <button type="button" class="side-item" onclick="sideAction('new-post')">📝 নতুন পোস্ট</button>
+      <button type="button" class="side-item" onclick="sideAction('orders')">☰ অর্ডার লিস্ট</button>
+      <button type="button" class="side-item" onclick="sideAction('active-orders')">📦 অ্যাক্টিভ অর্ডার</button>
+      <button type="button" class="side-item" onclick="sideAction('sales')">📊 সেলস &amp; প্রফিট</button>
+      <button type="button" class="side-item" onclick="sideAction('balance')">📄 ব্যালেন্স স্টেটমেন্ট</button>
+      <button type="button" class="side-item" onclick="sideAction('ads')">💳 অ্যাড একাউন্ট</button>
+    </div>
+  </aside>
+
   <header>
     <div class="topbar">
       <span>সারা বাংলাদেশে ডেলিভারি • bKash Advance Delivery Charge (৳70 / ৳120)</span>
-      <div>
-        <a href="/about.html">About</a> •
-        <a href="/contact.html">Contact</a>
-      </div>
+      <div><a href="/about.html">About</a> • <a href="/contact.html">Contact</a></div>
     </div>
     <div class="nav">
+      <button type="button" class="drawer-toggle" onclick="toggleDrawer(true)">☰</button>
       <a href="/" class="brand-logo" aria-label="AMSTOREBD Home">
         <svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
           <rect width="36" height="36" rx="9" fill="#F85606"/>
           <path d="M9.5 26L15.2 10H18.4L24.1 26H20.8L19.6 22.4H14L12.8 26H9.5ZM14.9 19.6H18.7L16.8 13.8L14.9 19.6Z" fill="#FFFFFF"/>
           <circle cx="27.5" cy="10.5" r="3" fill="#FFE818"/>
         </svg>
-        <span class="brand-text">
-          <strong>AM<span>STORE</span></strong>
-          <small>BD</small>
-        </span>
+        <span class="brand-text"><strong>AM<span>STORE</span></strong><small>BD</small></span>
       </a>
 
       <div class="search-box-wrap">
@@ -177,8 +181,7 @@
       <nav class="nav-links">
         <button id="authIconBtn" class="user-icon-btn" type="button" onclick="openAuthModal('login')" aria-label="Login or Register">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21a8 8 0 0 0-16 0"/>
-            <circle cx="12" cy="7" r="4"/>
+            <path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/>
           </svg>
           <span id="authLabel">Login / Signup</span>
         </button>
@@ -208,13 +211,13 @@
   </section>
 
   <section class="subcats-wrap" id="subcatsWrap">
-    <div class="subcat-section">
-      <div class="subcat-head">Gents Winter</div>
-      <div class="subcat-row" id="gentsSubcats"></div>
+    <div class="winter-group">
+      <div class="winter-banner">জেন্টস উইন্টার</div>
+      <div class="subcat-grid" id="gentsSubcats"></div>
     </div>
-    <div class="subcat-section">
-      <div class="subcat-head">Ladies Winter</div>
-      <div class="subcat-row" id="ladiesSubcats"></div>
+    <div class="winter-group">
+      <div class="winter-banner">লেডিস উইন্টার</div>
+      <div class="subcat-grid" id="ladiesSubcats"></div>
     </div>
   </section>
 
@@ -223,7 +226,6 @@
     <div id="grid" class="grid"></div>
   </main>
 
-  <!-- Order Modal -->
   <div id="orderModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -232,54 +234,25 @@
       </div>
       <img id="mMainImg" src="" alt="">
       <div id="mGallery" class="gallery"></div>
-      <div class="price-row" style="margin-bottom:6px;">
-        <span id="mPrice" class="price"></span>
-        <span id="mOldPrice" class="old-price"></span>
-      </div>
+      <div class="price-row" style="margin-bottom:6px;"><span id="mPrice" class="price"></span><span id="mOldPrice" class="old-price"></span></div>
       <p id="mDesc" class="meta" style="margin:0 0 10px;"></p>
 
-      <div id="mSizeWrap" style="display:none;">
-        <div class="field"><label>Size</label><div id="mSizes" class="variants"></div></div>
-      </div>
-      <div id="mColorWrap" style="display:none;">
-        <div class="field"><label>Colour</label><div id="mColors" class="variants"></div></div>
-      </div>
+      <div id="mSizeWrap" style="display:none;"><div class="field"><label>Size</label><div id="mSizes" class="variants"></div></div></div>
+      <div id="mColorWrap" style="display:none;"><div class="field"><label>Colour</label><div id="mColors" class="variants"></div></div></div>
 
       <div class="field"><label>Customer Name</label><input id="cName" required placeholder="আপনার নাম"></div>
       <div class="field"><label>Phone Number</label><input id="cPhone" required placeholder="01XXXXXXXXX"></div>
-      <div class="field">
-        <label>Delivery Zone</label>
-        <select id="cZone" onchange="updateTotal()">
-          <option value="inside">Inside Dhaka (৳70)</option>
-          <option value="outside">Outside Dhaka (৳120)</option>
-        </select>
-      </div>
+      <div class="field"><label>Delivery Zone</label><select id="cZone" onchange="updateTotal()"><option value="inside">Inside Dhaka (৳70)</option><option value="outside">Outside Dhaka (৳120)</option></select></div>
       <div class="field"><label>Full Address</label><textarea id="cAddress" rows="2" required placeholder="বাড়ি/রোড, থানা, জেলা"></textarea></div>
-
-      <div class="field">
-        <label>Payment Method</label>
-        <select id="cPayment" onchange="togglePaymentBox()">
-          <option value="bkash_advance">bKash Advance Delivery Charge (Recommended)</option>
-          <option value="cod">Cash on Delivery (COD)</option>
-        </select>
-      </div>
+      <div class="field"><label>Payment Method</label><select id="cPayment" onchange="togglePaymentBox()"><option value="bkash_advance">bKash Advance Delivery Charge (Recommended)</option><option value="cod">Cash on Delivery (COD)</option></select></div>
 
       <div id="bkashBox" class="pay-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div>
-            <strong>bKash</strong> Send Money: <b>01729562141</b><br>
-            অগ্রিম ডেলিভারি চার্জ: <b id="bkashDueText">৳70</b> (বাকি প্রোডাক্টের দাম COD)
-          </div>
+          <div><strong>bKash</strong> Send Money: <b>01729562141</b><br>অগ্রিম ডেলিভারি চার্জ: <b id="bkashDueText">৳70</b> (বাকি প্রোডাক্টের দাম COD)</div>
           <button type="button" class="nav-btn primary" onclick="startBkashRedirect()">Open bKash Page</button>
         </div>
-        <div class="field" style="margin-top:10px;margin-bottom:6px;">
-          <label>Sender bKash Number</label>
-          <input id="bkashSender" placeholder="01XXXXXXXXX">
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label>bKash TrxID</label>
-          <input id="bkashTrxId" placeholder="যেমন: 9X7A2B1C4D">
-        </div>
+        <div class="field" style="margin-top:10px;margin-bottom:6px;"><label>Sender bKash Number</label><input id="bkashSender" placeholder="01XXXXXXXXX"></div>
+        <div class="field" style="margin-bottom:0;"><label>bKash TrxID</label><input id="bkashTrxId" placeholder="যেমন: 9X7A2B1C4D"></div>
       </div>
 
       <div class="summary-box">
@@ -291,13 +264,22 @@
 
       <div class="modal-foot">
         <div>Total: <strong id="mTotal" style="color:var(--accent);font-size:18px;">৳0</strong></div>
-        <button id="submitOrderBtn" type="button" class="buy-btn" style="width:auto;padding:10px 18px;" onclick="submitOrder()">Confirm Order</button>
+        <button id="submitOrderBtn" type="button" class="buy-btn" style="max-width:180px;" onclick="submitOrder()">Confirm Order</button>
       </div>
       <div id="orderMsg" class="msg"></div>
     </div>
   </div>
 
-  <!-- Auth Modal -->
+  <div id="infoModal" class="modal-bg" onclick="if(event.target===this) closeInfoModal()">
+    <div class="modal" style="max-width:520px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 id="infoTitle" style="margin:0;font-size:19px;"></h2>
+        <button type="button" onclick="closeInfoModal()" style="border:0;background:#eef2f6;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+      </div>
+      <div id="infoBody" class="meta" style="font-size:14px;color:var(--ink);line-height:1.6;"></div>
+    </div>
+  </div>
+
   <div id="authModal" class="modal-bg" onclick="if(event.target===this) closeAuthModal()">
     <div class="modal" style="max-width:420px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -308,239 +290,232 @@
         <button id="tabLogin" type="button" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
         <button id="tabRegister" type="button" class="tab-btn" onclick="switchAuthTab('register')">Register</button>
       </div>
-
       <form id="loginForm" onsubmit="submitLogin(event)">
-        <div class="field">
-          <label>Email or Mobile Number</label>
-          <input id="loginIdentifier" required placeholder="01XXXXXXXXX বা you@example.com">
-        </div>
-        <div class="field">
-          <label>Password</label>
-          <input id="loginPassword" type="password" required placeholder="••••••">
-        </div>
+        <div class="field"><label>Email or Mobile Number</label><input id="loginIdentifier" required placeholder="01XXXXXXXXX বা you@example.com"></div>
+        <div class="field"><label>Password</label><input id="loginPassword" type="password" required placeholder="••••••"></div>
         <button type="submit" class="buy-btn">Login</button>
       </form>
-
       <form id="registerForm" style="display:none;" onsubmit="submitRegisterVerify(event)">
-        <div class="field">
-          <label>Full Name</label>
-          <input id="regName" required placeholder="আপনার নাম">
-        </div>
-        <div class="field">
-          <label>Mobile Number</label>
-          <input id="regPhone" placeholder="01XXXXXXXXX">
-        </div>
-        <div class="field">
-          <label>Email Address</label>
-          <input id="regEmail" type="email" placeholder="you@example.com">
-          <div class="helper">Mobile বা Email—অন্তত একটি দিন (যেখানে verification code যাবে)।</div>
-        </div>
-        <div class="field">
-          <label>Password (min 6 chars)</label>
-          <input id="regPassword" type="password" required minlength="6" placeholder="••••••">
-        </div>
-
-        <button id="sendOtpBtn" type="button" class="nav-btn primary" style="width:100%;justify-content:center;margin-bottom:10px;" onclick="sendRegisterOtp()">
-          Send Verification Code
-        </button>
-
+        <div class="field"><label>Full Name</label><input id="regName" required placeholder="আপনার নাম"></div>
+        <div class="field"><label>Mobile Number</label><input id="regPhone" placeholder="01XXXXXXXXX"></div>
+        <div class="field"><label>Email Address</label><input id="regEmail" type="email" placeholder="you@example.com"><div class="helper">Mobile বা Email—অন্তত একটি দিন।</div></div>
+        <div class="field"><label>Password (min 6 chars)</label><input id="regPassword" type="password" required minlength="6" placeholder="••••••"></div>
+        <button id="sendOtpBtn" type="button" class="nav-btn primary" style="width:100%;justify-content:center;margin-bottom:10px;" onclick="sendRegisterOtp()">Send Verification Code</button>
         <div id="otpStep" class="otp-box" style="display:none;">
-          <div class="field" style="margin-bottom:6px;">
-            <label>Verification Code (OTP)</label>
-            <input id="regOtp" maxlength="6" placeholder="6-digit code">
-          </div>
+          <div class="field" style="margin-bottom:6px;"><label>Verification Code (OTP)</label><input id="regOtp" maxlength="6" placeholder="6-digit code"></div>
           <button id="verifyRegBtn" type="submit" class="buy-btn">Verify &amp; Create Account</button>
         </div>
       </form>
-
       <div id="authMsg" class="msg"></div>
     </div>
   </div>
 
-  <footer>
-    <a href="/about.html">About</a>
-    <a href="/contact.html">Contact</a>
-    <a href="/privacy-policy.html">Privacy</a>
-    <a href="/terms.html">Terms</a>
-  </footer>
+  <footer><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/privacy-policy.html">Privacy</a><a href="/terms.html">Terms</a></footer>
 
   <script>
-    const GENTS_SUBCATS = [
-      "Solid Hoodie", "Contrast Hoodie", "Padding Jacket", "Varsity Jacket",
-      "Vest Jacket", "Sweatshirt", "Sweater", "Full Sleeve T-Shirt",
-      "Denim Shirt", "Denim Jacket", "Shacket", "Hoodie Set",
-      "Denim Pant", "Joggers", "Pant + Trouser"
+    const GENTS_WINTER = [
+      ["Solid Hoodie","সলিড হুডি"],["Contrast Hoodie","কনট্রাস্ট হুডি"],["Padding Jacket","প্যাডিং জ্যাকেট"],
+      ["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Vest Jacket","ভেস্ট জ্যাকেট"],["Gents Sweatshirt","জেন্টস সুইটশার্ট"],
+      ["Gents Sweater","জেন্টস সুয়েটার"],["Full Sleeve T-Shirt","ফুল স্লিভ টিশার্ট"],["Denim Shirt","ডেনিম শার্ট"],
+      ["Denim Jacket","ডেনিম জ্যাকেট"],["Gents Shacket","জেন্টস শ্যাকেট"],["Hoodie Set","হুডি সেট"],
+      ["Full Sleeve Set","ফুল স্লিভ সেট"],["Denim Pant","ডেনিম প্যান্ট"],["Joggers","জগার্স"],["Pant+Trouser","প্যান্ট+ট্রাউজার"]
     ];
-    const LADIES_SUBCATS = [
-      "Ladies Hoodie", "Ladies Varsity", "Ladies Jacket", "Ladies Denim",
-      "Overcoat", "Ladies Sweater", "Ladies Shawl"
+    const LADIES_WINTER = [
+      ["Ladies Hoodie","লেডিস হুডি"],["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Ladies Jacket","লেডিস জ্যাকেট"],
+      ["Denim Jacket","ডেনিম জ্যাকেট"],["Ladies Overcoat","লেডিস ওভারকোট"],["Ladies Sweater","লেডিস সুয়েটার"],
+      ["Sweatshirt","সুয়েটশার্ট"],["Ladies Shawl","লেডিস শাল"]
     ];
 
-    let currentCat = "All";
-    let activeSubcat = "";
-    let allCatalog = [];
-    let productsCache = [];
-    let activeProduct = null;
-    let selectedSize = "";
-    let selectedColor = "";
-    let currentUser = null;
-    let isAdminLoggedIn = false;
-    let pendingOrderAfterAuth = false;
-    let otpTarget = "";
-    let suggestItems = [];
-    let suggestActiveIdx = -1;
-    let suggestTimer = null;
+    let currentCat = "All", activeSubcat = "", allCatalog = [], productsCache = [], activeProduct = null;
+    let selectedSize = "", selectedColor = "", currentUser = null, isAdminLoggedIn = false;
+    let pendingOrderAfterAuth = false, otpTarget = "", suggestItems = [], suggestActiveIdx = -1, suggestTimer = null;
+    let favIds = JSON.parse(localStorage.getItem("am_favs") || "[]");
+    let cartItems = JSON.parse(localStorage.getItem("am_cart") || "[]");
 
     const fallbackImg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23f2f4f7'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23667085' font-family='sans-serif' font-size='20'%3EAMSTOREBD%3C/text%3E%3C/svg%3E";
+    const safe = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
-    function safe(s) {
-      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    function toggleDrawer(open) {
+      document.getElementById("sideDrawer").classList.toggle("open", open);
+      document.getElementById("drawerBackdrop").classList.toggle("open", open);
     }
 
-    function renderSubcats() {
-      const makeCards = (items, elId) => {
-        const el = document.getElementById(elId);
+    function updateSideBadges() {
+      document.getElementById("favCount").textContent = favIds.length;
+      document.getElementById("cartCount").textContent = cartItems.reduce((s, x) => s + (x.qty || 1), 0);
+      document.getElementById("adminSideGroup").style.display = isAdminLoggedIn ? "block" : "none";
+    }
+
+    function openInfoModal(title, html) {
+      document.getElementById("infoTitle").textContent = title;
+      document.getElementById("infoBody").innerHTML = html;
+      document.getElementById("infoModal").classList.add("open");
+    }
+    function closeInfoModal() { document.getElementById("infoModal").classList.remove("open"); }
+
+    function toggleFav(id) {
+      favIds = favIds.includes(id) ? favIds.filter(x => x !== id) : [...favIds, id];
+      localStorage.setItem("am_favs", JSON.stringify(favIds));
+      updateSideBadges();
+      renderGrid(productsCache);
+    }
+
+    function addToCart(idx) {
+      const p = productsCache[idx];
+      if (!p) return;
+      const found = cartItems.find(x => x.id === p.id);
+      if (found) found.qty += 1;
+      else cartItems.push({ id: p.id, name: p.name, price: Number(p.price || 0), qty: 1 });
+      localStorage.setItem("am_cart", JSON.stringify(cartItems));
+      updateSideBadges();
+      openInfoModal("কার্ট লিস্ট", `${safe(p.name)} কার্টে যোগ হয়েছে। মোট আইটেম: ${cartItems.reduce((s,x)=>s+x.qty,0)}`);
+    }
+
+    async function sideAction(type) {
+      toggleDrawer(false);
+      if (type === "home") { currentCat = "All"; activeSubcat = ""; document.getElementById("q").value = ""; return loadProducts(); }
+      if (type === "profile") return openAuthModal(currentUser ? "login" : "register");
+      if (type === "products") return loadProducts();
+      if (type === "videos") return openInfoModal("প্রোডাক্টের ভিডিও", "শীঘ্রই প্রোডাক্ট রিভিউ ও Reels ভিডিও এখানে যুক্ত হবে।");
+      if (type === "stockout") {
+        const list = allCatalog.filter(p => Boolean(p.sold_out) || Number(p.stock ?? 0) <= 0);
+        productsCache = list;
+        document.getElementById("statusText").textContent = `স্টকআউট প্রোডাক্ট: ${list.length}টি`;
+        return renderGrid(list);
+      }
+      if (type === "favorites") {
+        const list = allCatalog.filter(p => favIds.includes(p.id));
+        productsCache = list;
+        document.getElementById("statusText").textContent = `ফেভারিট প্রোডাক্ট: ${list.length}টি`;
+        return renderGrid(list);
+      }
+      if (type === "cart") {
+        const html = cartItems.length
+          ? cartItems.map(x => `<div>${safe(x.name)} × ${x.qty} — ৳${x.price * x.qty}</div>`).join("")
+          : "কার্ট খালি।";
+        return openInfoModal("কার্ট লিস্ট", html);
+      }
+      if (!isAdminLoggedIn) return (window.location.href = "/admin.html");
+      if (type === "new-post") return (window.location.href = "/admin.html");
+      const r = await fetch("/api/admin/orders", { credentials: "same-origin" }).catch(() => null);
+      if (!r || !r.ok) return (window.location.href = "/admin.html");
+      const data = await r.json().catch(() => ({}));
+      const orders = Array.isArray(data) ? data : (data.orders || []);
+      const activeCnt = orders.filter(o => !["delivered","cancelled"].includes(String(o.status || "").toLowerCase())).length;
+      const gross = orders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const shipping = orders.reduce((s, o) => s + Number(o.delivery_charge || 0), 0);
+      openInfoModal("অ্যাডমিন রিপোর্ট", `
+        মোট অর্ডার: <b>${orders.length}</b><br>
+        অ্যাক্টিভ অর্ডার: <b>${activeCnt}</b><br>
+        মোট সেলস: <b>৳${gross}</b><br>
+        ডেলিভারি চার্জ: <b>৳${shipping}</b><br>
+        <span class="meta">নেট প্রফিটের জন্য প্রোডাক্টে cost_price API সংযুক্ত থাকতে হবে।</span>
+      `);
+    }
+
+    function matchSubcat(p, key, grp) {
+      const saved = String(p.sub_category || "").trim().toLowerCase();
+      if (saved) return saved === key.toLowerCase();
+      const hay = `${p.name || ""} ${p.description || ""}`.toLowerCase();
+      const k = key.toLowerCase().replace(/^(gents|ladies)\s+/i, "");
+      return grp === "ladies" ? hay.includes("ladies") && hay.includes(k) : !hay.includes("ladies") && hay.includes(k);
+    }
+
+    function renderWinterCards() {
+      const paint = (list, id, grp) => {
+        const el = document.getElementById(id);
         if (!el) return;
-        el.innerHTML = items.map(label => {
-          const key = label.toLowerCase().replace(/^ladies\s+/i, "");
-          const match = allCatalog.find(p => `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(key));
-          const cnt = allCatalog.filter(p => `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(key)).length;
-          const thumb = (match && Array.isArray(match.images) && match.images[0]) || fallbackImg;
-          const isAct = activeSubcat === label;
-          return `
-            <button type="button" class="subcat-card ${isAct ? "active" : ""}" onclick="selectSubcat('${label.replace(/'/g, "\\'")}')">
-              <span class="subcat-count">${cnt}</span>
-              <img src="${safe(thumb)}" alt="${safe(label)}" onerror="this.src='${fallbackImg}'">
-              <span>${safe(label)}</span>
-            </button>
-          `;
+        el.innerHTML = list.map(([key, bn]) => {
+          const hits = allCatalog.filter(p => matchSubcat(p, key, grp));
+          const thumb = (hits[0]?.images?.[0]) || hits[0]?.image_url || fallbackImg;
+          const on = activeSubcat === `${grp}:${key}` ? "active" : "";
+          return `<button type="button" class="subcat-tile ${on}" onclick="pickWinter('${grp}','${key}')">
+            <span class="subcat-badge">${hits.length}</span>
+            <img src="${safe(thumb)}" alt="${safe(bn)}" onerror="this.src='${fallbackImg}'">
+            <span>${safe(bn)}</span>
+          </button>`;
         }).join("");
       };
-      makeCards(GENTS_SUBCATS, "gentsSubcats");
-      makeCards(LADIES_SUBCATS, "ladiesSubcats");
+      paint(GENTS_WINTER, "gentsSubcats", "gents");
+      paint(LADIES_WINTER, "ladiesSubcats", "ladies");
     }
 
-    function selectSubcat(label) {
-      activeSubcat = activeSubcat === label ? "" : label;
-      const qEl = document.getElementById("q");
-      qEl.value = activeSubcat ? activeSubcat.replace(/^Ladies\s+/i, "") : "";
-      renderSubcats();
+    function pickWinter(grp, key) {
+      const tag = `${grp}:${key}`;
+      activeSubcat = activeSubcat === tag ? "" : tag;
+      document.getElementById("q").value = activeSubcat ? key.replace(/^(gents|ladies)\s+/i, "") : "";
+      renderWinterCards();
       loadProducts();
     }
 
     function parseSizeAndColor(variants) {
-      const list = Array.isArray(variants) ? variants : [];
-      const sizes = [];
-      const colors = [];
+      const list = Array.isArray(variants) ? variants : [], sizes = [], colors = [];
       const sizeSet = new Set(["xs","s","m","l","xl","xxl","xxxl","28","30","32","34","36","38","40","42"]);
-
       for (const raw of list) {
         const item = String(raw || "").trim();
         if (!item) continue;
-
         const sizeMatch = item.match(/^size\s*[:=-]\s*(.+)$/i);
         const colorMatch = item.match(/^(colou?r)\s*[:=-]\s*(.+)$/i);
-        if (sizeMatch) {
-          sizeMatch[1].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => sizes.push(x));
-          continue;
-        }
-        if (colorMatch) {
-          colorMatch[2].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => colors.push(x));
-          continue;
-        }
-
+        if (sizeMatch) { sizeMatch[1].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => sizes.push(x)); continue; }
+        if (colorMatch) { colorMatch[2].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => colors.push(x)); continue; }
         const parts = item.split(/\s*[-/]\s*/);
         if (parts.length === 2) {
           const [a, b] = parts;
           if (sizeSet.has(a.toLowerCase())) { sizes.push(a); colors.push(b); continue; }
           if (sizeSet.has(b.toLowerCase())) { colors.push(a); sizes.push(b); continue; }
         }
-
         if (sizeSet.has(item.toLowerCase())) sizes.push(item);
         else colors.push(item);
       }
-
       return { sizes: [...new Set(sizes)], colors: [...new Set(colors)] };
     }
 
     function scoreProduct(p, query) {
       const q = String(query || "").trim().toLowerCase();
       if (!q) return 0;
-      const name = String(p.name || "").toLowerCase();
-      const cat = String(p.category || "").toLowerCase();
-      const sku = String(p.sku || p.supplier_sku || "").toLowerCase();
-      const desc = String(p.description || "").toLowerCase();
+      const name = String(p.name || "").toLowerCase(), cat = String(p.category || "").toLowerCase();
+      const sku = String(p.sku || p.supplier_sku || "").toLowerCase(), desc = String(p.description || "").toLowerCase();
       const vars = (Array.isArray(p.variants) ? p.variants : []).join(" ").toLowerCase();
-
       let score = 0;
-      if (name.startsWith(q)) score += 100;
-      else if (name.includes(q)) score += 70;
-      if (sku.includes(q)) score += 50;
-      if (cat.includes(q)) score += 35;
-      if (vars.includes(q)) score += 25;
-      if (desc.includes(q)) score += 15;
-
-      const tokens = q.split(/\s+/).filter(Boolean);
-      for (const t of tokens) {
-        if (name.includes(t)) score += 20;
-        if (cat.includes(t)) score += 10;
-        if (vars.includes(t)) score += 8;
-        if (desc.includes(t)) score += 5;
+      if (name.startsWith(q)) score += 100; else if (name.includes(q)) score += 70;
+      if (sku.includes(q)) score += 50; if (cat.includes(q)) score += 35; if (vars.includes(q)) score += 25; if (desc.includes(q)) score += 15;
+      for (const t of q.split(/\s+/).filter(Boolean)) {
+        if (name.includes(t)) score += 20; if (cat.includes(t)) score += 10; if (vars.includes(t)) score += 8; if (desc.includes(t)) score += 5;
       }
       return score;
     }
 
     function hideSuggest() {
       const box = document.getElementById("searchSuggest");
-      box.hidden = true;
-      box.innerHTML = "";
-      suggestItems = [];
-      suggestActiveIdx = -1;
+      box.hidden = true; box.innerHTML = ""; suggestItems = []; suggestActiveIdx = -1;
     }
 
     function renderSuggestions(query) {
-      const box = document.getElementById("searchSuggest");
-      const q = String(query || "").trim().toLowerCase();
+      const box = document.getElementById("searchSuggest"), q = String(query || "").trim().toLowerCase();
       if (!q) return hideSuggest();
-
-      const ranked = allCatalog
-        .map(p => ({ p, score: scoreProduct(p, q) }))
-        .filter(x => x.score > 0)
-        .sort((a, b) => b.score - a.score);
-
+      const ranked = allCatalog.map(p => ({ p, score: scoreProduct(p, q) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
       let related = [];
       if (ranked.length && ranked.length < 6) {
-        const topCat = ranked[0].p.category;
-        const picked = new Set(ranked.map(x => x.p.id));
-        related = allCatalog
-          .filter(p => !picked.has(p.id) && p.category === topCat)
-          .slice(0, 6 - ranked.length);
+        const topCat = ranked[0].p.category, picked = new Set(ranked.map(x => x.p.id));
+        related = allCatalog.filter(p => !picked.has(p.id) && p.category === topCat).slice(0, 6 - ranked.length);
       }
-
-      suggestItems = ranked.slice(0, 6).map(x => ({ product: x.p, tag: "Match" }))
-        .concat(related.map(p => ({ product: p, tag: "Related" })));
+      suggestItems = ranked.slice(0, 6).map(x => ({ product: x.p, tag: "Match" })).concat(related.map(p => ({ product: p, tag: "Related" })));
       suggestActiveIdx = -1;
-
       if (!suggestItems.length) {
         box.innerHTML = `<div class="suggest-item"><div class="suggest-meta"><div class="suggest-sub">"${safe(q)}" এর জন্য সাজেশন নেই</div></div></div>`;
-        box.hidden = false;
-        return;
+        box.hidden = false; return;
       }
-
       box.innerHTML = suggestItems.map((item, i) => {
-        const p = item.product;
-        const img = (Array.isArray(p.images) && p.images[0]) || p.image_url || fallbackImg;
+        const p = item.product, img = (Array.isArray(p.images) && p.images[0]) || p.image_url || fallbackImg;
         const sold = Boolean(p.sold_out) || Number(p.stock ?? 0) <= 0;
-        return `
-          <div class="suggest-item" data-idx="${i}">
-            <img src="${safe(img)}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
-            <div class="suggest-meta">
-              <div class="suggest-title">${safe(p.name)}<span class="suggest-tag ${item.tag === "Related" ? "rel" : ""}">${item.tag}</span></div>
-              <div class="suggest-sub">${safe(p.category || "Store")}${sold ? " • Sold Out" : ""}</div>
-            </div>
-            <div class="suggest-price">৳${Number(p.price || 0)}</div>
+        return `<div class="suggest-item" data-idx="${i}">
+          <img src="${safe(img)}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
+          <div class="suggest-meta">
+            <div class="suggest-title">${safe(p.name)}<span class="suggest-tag ${item.tag === "Related" ? "rel" : ""}">${item.tag}</span></div>
+            <div class="suggest-sub">${safe(p.category || "Store")}${sold ? " • Sold Out" : ""}</div>
           </div>
-        `;
+          <div class="suggest-price">৳${Number(p.price || 0)}</div>
+        </div>`;
       }).join("");
       box.hidden = false;
     }
@@ -550,7 +525,7 @@
         const r = await fetch("/api/products");
         const d = await r.json().catch(() => ({}));
         allCatalog = Array.isArray(d) ? d : (d.products || []);
-        renderSubcats();
+        renderWinterCards();
       } catch {}
     }
 
@@ -559,49 +534,29 @@
         const r = await fetch("/api/auth/me", { credentials: "same-origin" });
         const d = await r.json().catch(() => ({}));
         currentUser = d.user || null;
-      } catch {
-        currentUser = null;
-      }
+      } catch { currentUser = null; }
       renderAuthNav();
       if (currentUser) {
-        const nameEl = document.getElementById("cName");
-        const phoneEl = document.getElementById("cPhone");
+        const nameEl = document.getElementById("cName"), phoneEl = document.getElementById("cPhone");
         if (nameEl && !nameEl.value) nameEl.value = currentUser.name || "";
         if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone || "";
       }
     }
 
     async function checkAdminSession() {
-      try {
-        const r = await fetch("/api/admin/me", { credentials: "same-origin" });
-        isAdminLoggedIn = r.ok;
-      } catch {
-        isAdminLoggedIn = false;
-      }
+      try { const r = await fetch("/api/admin/me", { credentials: "same-origin" }); isAdminLoggedIn = r.ok; }
+      catch { isAdminLoggedIn = false; }
+      updateSideBadges();
     }
 
     function renderAuthNav() {
-      const label = document.getElementById("authLabel");
-      const logoutBtn = document.getElementById("logoutBtn");
-      if (currentUser) {
-        label.textContent = currentUser.name;
-        logoutBtn.style.display = "inline-block";
-      } else {
-        label.textContent = "Login / Signup";
-        logoutBtn.style.display = "none";
-      }
+      const label = document.getElementById("authLabel"), logoutBtn = document.getElementById("logoutBtn");
+      label.textContent = currentUser ? currentUser.name : "Login / Signup";
+      logoutBtn.style.display = currentUser ? "inline-block" : "none";
     }
 
-    function openAuthModal(mode = "login") {
-      switchAuthTab(mode);
-      document.getElementById("authMsg").textContent = "";
-      document.getElementById("authModal").classList.add("open");
-    }
-
-    function closeAuthModal() {
-      pendingOrderAfterAuth = false;
-      document.getElementById("authModal").classList.remove("open");
-    }
+    function openAuthModal(mode = "login") { switchAuthTab(mode); document.getElementById("authMsg").textContent = ""; document.getElementById("authModal").classList.add("open"); }
+    function closeAuthModal() { pendingOrderAfterAuth = false; document.getElementById("authModal").classList.remove("open"); }
 
     function switchAuthTab(mode) {
       const isReg = mode === "register";
@@ -614,206 +569,121 @@
 
     async function submitLogin(e) {
       e.preventDefault();
-      const msg = document.getElementById("authMsg");
-      msg.textContent = "";
-      const identifier = document.getElementById("loginIdentifier").value.trim();
-      const password = document.getElementById("loginPassword").value;
-
+      const msg = document.getElementById("authMsg"); msg.textContent = "";
+      const identifier = document.getElementById("loginIdentifier").value.trim(), password = document.getElementById("loginPassword").value;
       try {
-        const r = await fetch("/api/auth/login", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ identifier, phone: identifier, email: identifier, password })
-        });
+        const r = await fetch("/api/auth/login", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ identifier, phone:identifier, email:identifier, password }) });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "Login failed");
         await finishAuthSuccess(data.user);
-      } catch (err) {
-        msg.textContent = err.message;
-      }
+      } catch (err) { msg.textContent = err.message; }
     }
 
     async function sendRegisterOtp() {
-      const msg = document.getElementById("authMsg");
-      msg.textContent = "";
-      const name = document.getElementById("regName").value.trim();
-      const phone = document.getElementById("regPhone").value.trim();
-      const email = document.getElementById("regEmail").value.trim().toLowerCase();
-      const password = document.getElementById("regPassword").value;
-
-      if (!name || (!phone && !email) || password.length < 6) {
-        msg.textContent = "Name, Mobile/Email এবং অন্তত ৬ অক্ষরের password দিন।";
-        return;
-      }
-
+      const msg = document.getElementById("authMsg"); msg.textContent = "";
+      const name = document.getElementById("regName").value.trim(), phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase(), password = document.getElementById("regPassword").value;
+      if (!name || (!phone && !email) || password.length < 6) { msg.textContent = "Name, Mobile/Email এবং অন্তত ৬ অক্ষরের password দিন।"; return; }
       otpTarget = email || phone;
       try {
-        const r = await fetch("/api/auth/request-otp", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, phone, email, password })
-        });
+        const r = await fetch("/api/auth/request-otp", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ name, phone, email, password }) });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "OTP পাঠাতে সমস্যা হয়েছে।");
         document.getElementById("otpStep").style.display = "block";
-        msg.textContent = data.dev_otp
-          ? `${data.message} (Test OTP: ${data.dev_otp})`
-          : (data.message || "Verification code পাঠানো হয়েছে।");
-      } catch (err) {
-        msg.textContent = err.message;
-      }
+        msg.textContent = data.dev_otp ? `${data.message} (Test OTP: ${data.dev_otp})` : (data.message || "Verification code পাঠানো হয়েছে।");
+      } catch (err) { msg.textContent = err.message; }
     }
 
     async function submitRegisterVerify(e) {
       e.preventDefault();
-      const msg = document.getElementById("authMsg");
-      msg.textContent = "";
-      const code = document.getElementById("regOtp").value.trim();
-      const phone = document.getElementById("regPhone").value.trim();
-      const email = document.getElementById("regEmail").value.trim().toLowerCase();
-      const target = otpTarget || email || phone;
-
-      if (!code) {
-        msg.textContent = "Verification code দিন।";
-        return;
-      }
-
+      const msg = document.getElementById("authMsg"); msg.textContent = "";
+      const code = document.getElementById("regOtp").value.trim(), phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase(), target = otpTarget || email || phone;
+      if (!code) { msg.textContent = "Verification code দিন।"; return; }
       try {
-        const r = await fetch("/api/auth/register", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ target, phone, email, code })
-        });
+        const r = await fetch("/api/auth/register", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ target, phone, email, code }) });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "Verification failed");
         await finishAuthSuccess(data.user);
-      } catch (err) {
-        msg.textContent = err.message;
-      }
+      } catch (err) { msg.textContent = err.message; }
     }
 
     async function finishAuthSuccess(user) {
-      currentUser = user;
-      renderAuthNav();
-      const shouldSubmit = pendingOrderAfterAuth;
-      closeAuthModal();
+      currentUser = user; renderAuthNav();
+      const shouldSubmit = pendingOrderAfterAuth; closeAuthModal();
       if (currentUser) {
         if (currentUser.name) document.getElementById("cName").value = currentUser.name;
         if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
       }
-      if (shouldSubmit && activeProduct) {
-        await submitOrder();
-      }
+      if (shouldSubmit && activeProduct) await submitOrder();
     }
 
-    async function logoutCustomer() {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-      currentUser = null;
-      renderAuthNav();
-    }
+    async function logoutCustomer() { await fetch("/api/auth/logout", { method:"POST", credentials:"same-origin" }).catch(() => {}); currentUser = null; renderAuthNav(); }
 
-    document.querySelectorAll(".cat-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentCat = btn.dataset.cat;
-        activeSubcat = "";
-        renderSubcats();
-        hideSuggest();
-        loadProducts();
-      });
-    });
+    document.querySelectorAll(".cat-btn").forEach(btn => btn.addEventListener("click", () => {
+      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active"); currentCat = btn.dataset.cat; activeSubcat = ""; renderWinterCards(); hideSuggest(); loadProducts();
+    }));
+
+    function renderGrid(list) {
+      const grid = document.getElementById("grid");
+      if (!list.length) { grid.innerHTML = ""; return; }
+      grid.innerHTML = list.map((p, idx) => {
+        const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
+        const price = Number(p.price || 0), compare = Number(p.compare_price || 0);
+        const disc = compare > price && price > 0 ? Math.round(((compare - price) / compare) * 100) : 0;
+        const stockNum = Number(p.stock ?? 0), isSoldOut = Boolean(p.sold_out) || stockNum <= 0, isFav = favIds.includes(p.id);
+        const adminBar = isAdminLoggedIn ? `<div class="admin-actions">
+          <button type="button" class="admin-btn" onclick="quickEditProduct(${p.id}, ${price}, ${stockNum})">Edit</button>
+          <button type="button" class="admin-btn sell" onclick="adminPatchProduct(${p.id}, { stock: 0 })">Sell Off</button>
+          <button type="button" class="admin-btn restock" onclick="adminPatchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
+        </div>` : "";
+        return `<article class="card">
+          <div class="thumb-wrap">
+            ${disc > 0 ? `<span class="disc-badge">-${disc}%</span>` : ""}
+            ${isSoldOut ? `<span class="sold-badge">Sold Out</span>` : ""}
+            <img src="${safe(imgs[0])}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
+          </div>
+          <div class="card-body">
+            <h3 class="title">${safe(p.name)}</h3>
+            <div class="price-row"><span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}</div>
+            <div class="meta">${safe(p.category || "Store")} • ${isSoldOut ? "Sold Out" : `Stock: ${stockNum}`}</div>
+            <div class="card-actions">
+              <button class="buy-btn" type="button" ${isSoldOut ? "disabled" : ""} onclick="openOrder(${idx})">${isSoldOut ? "Sold Out" : "Order Now"}</button>
+              <button class="mini-btn" type="button" onclick="addToCart(${idx})">🛒</button>
+              <button class="mini-btn" type="button" onclick="toggleFav(${p.id})">${isFav ? "♥" : "♡"}</button>
+            </div>
+            ${adminBar}
+          </div>
+        </article>`;
+      }).join("");
+    }
 
     async function loadProducts() {
-      const q = document.getElementById("q").value.trim();
-      const params = new URLSearchParams();
+      const q = document.getElementById("q").value.trim(), params = new URLSearchParams();
       if (currentCat && currentCat !== "All") params.set("category", currentCat);
       if (q) params.set("q", q);
-
-      const statusEl = document.getElementById("statusText");
-      const grid = document.getElementById("grid");
-      statusEl.textContent = "Loading products...";
-
+      const statusEl = document.getElementById("statusText"); statusEl.textContent = "Loading products...";
       try {
-        const res = await fetch("/api/products?" + params.toString());
-        const data = await res.json();
+        const res = await fetch("/api/products?" + params.toString()), data = await res.json();
         const list = Array.isArray(data) ? data : (data.products || []);
         productsCache = list;
-        if (!q && (!currentCat || currentCat === "All")) {
-          allCatalog = list.slice();
-          renderSubcats();
-        }
-
-        if (!list.length) {
-          statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।";
-          grid.innerHTML = "";
-          return;
-        }
-        statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
-
-        grid.innerHTML = list.map((p, idx) => {
-          const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
-          const price = Number(p.price || 0);
-          const compare = Number(p.compare_price || 0);
-          const disc = compare > price && price > 0 ? Math.round(((compare - price) / compare) * 100) : 0;
-          const stockNum = Number(p.stock ?? 0);
-          const isSoldOut = Boolean(p.sold_out) || stockNum <= 0;
-
-          const adminBar = isAdminLoggedIn ? `
-            <div class="admin-actions">
-              <button type="button" class="admin-btn" onclick="quickEditProduct(${p.id}, ${price}, ${stockNum})">Edit</button>
-              <button type="button" class="admin-btn sell" onclick="adminPatchProduct(${p.id}, { stock: 0 })">Sell Off</button>
-              <button type="button" class="admin-btn restock" onclick="adminPatchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
-            </div>
-          ` : "";
-
-          return `
-            <article class="card">
-              <div class="thumb-wrap">
-                ${disc > 0 ? `<span class="disc-badge">-${disc}%</span>` : ""}
-                ${isSoldOut ? `<span class="sold-badge">Sold Out</span>` : ""}
-                <img src="${safe(imgs[0])}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
-              </div>
-              <div class="card-body">
-                <h3 class="title">${safe(p.name)}</h3>
-                <div class="price-row">
-                  <span class="price">৳${price}</span>
-                  ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
-                </div>
-                <div class="meta">${safe(p.category || "Store")} • ${isSoldOut ? "Sold Out" : `Stock: ${stockNum}`}</div>
-                <button class="buy-btn" type="button" ${isSoldOut ? "disabled" : ""} onclick="openOrder(${idx})">
-                  ${isSoldOut ? "Sold Out" : "Order Now"}
-                </button>
-                ${adminBar}
-              </div>
-            </article>
-          `;
-        }).join("");
-      } catch {
-        statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে।";
-      }
+        if (!q && (!currentCat || currentCat === "All")) { allCatalog = list.slice(); renderWinterCards(); }
+        statusEl.textContent = list.length ? `${list.length}টি প্রোডাক্ট পাওয়া গেছে` : "কোনো প্রোডাক্ট পাওয়া যায়নি।";
+        renderGrid(list);
+      } catch { statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে।"; }
     }
 
     async function adminPatchProduct(id, payload) {
-      const r = await fetch(`/api/admin/products/${id}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+      const r = await fetch(`/api/admin/products/${id}`, { method:"PATCH", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return alert(d.error || "Update failed");
       await Promise.all([loadProducts(), refreshCatalogCache()]);
     }
 
     async function quickEditProduct(id, currentPrice, currentStock) {
-      const pVal = Number(prompt("নতুন দাম (৳):", currentPrice));
-      if (!Number.isFinite(pVal) || pVal < 1) return;
-      const sVal = Number(prompt("নতুন স্টক (0 দিলে Sold Out):", currentStock));
-      if (!Number.isFinite(sVal) || sVal < 0) return;
+      const pVal = Number(prompt("নতুন দাম (৳):", currentPrice)); if (!Number.isFinite(pVal) || pVal < 1) return;
+      const sVal = Number(prompt("নতুন স্টক (0 দিলে Sold Out):", currentStock)); if (!Number.isFinite(sVal) || sVal < 0) return;
       await adminPatchProduct(id, { price: Math.round(pVal), stock: Math.round(sVal), active: 1 });
     }
 
@@ -821,255 +691,104 @@
       if (!p) return;
       const idx = productsCache.findIndex(x => Number(x.id) === Number(p.id));
       if (idx >= 0) return openOrder(idx);
-      productsCache.unshift(p);
-      openOrder(0);
+      productsCache.unshift(p); openOrder(0);
     }
 
     function openOrder(idx) {
       const p = productsCache[idx];
       if (!p || p.sold_out || Number(p.stock ?? 0) <= 0) return;
       activeProduct = p;
-
       const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
       const { sizes, colors } = parseSizeAndColor(p.variants);
-      selectedSize = sizes[0] || "";
-      selectedColor = colors[0] || "";
-
+      selectedSize = sizes[0] || ""; selectedColor = colors[0] || "";
       document.getElementById("mTitle").textContent = p.name;
       document.getElementById("mPrice").textContent = "৳" + Number(p.price || 0);
-      const oldEl = document.getElementById("mOldPrice");
       const cmp = Number(p.compare_price || 0);
-      oldEl.textContent = cmp > Number(p.price || 0) ? "৳" + cmp : "";
+      document.getElementById("mOldPrice").textContent = cmp > Number(p.price || 0) ? "৳" + cmp : "";
       document.getElementById("mDesc").textContent = p.description || "";
+      const mainImg = document.getElementById("mMainImg"); mainImg.src = imgs[0]; mainImg.onerror = () => { mainImg.src = fallbackImg; };
+      document.getElementById("mGallery").innerHTML = imgs.map((u, i) => `<img src="${safe(u)}" class="${i===0?"active":""}" onclick="selectGalleryImg(this, '${safe(u)}')">`).join("");
 
-      const mainImg = document.getElementById("mMainImg");
-      mainImg.src = imgs[0];
-      mainImg.onerror = () => { mainImg.src = fallbackImg; };
+      const sizeWrap = document.getElementById("mSizeWrap"), sizesEl = document.getElementById("mSizes");
+      if (sizes.length) { sizeWrap.style.display = "block"; sizesEl.innerHTML = sizes.map((s, i) => `<button type="button" class="var-btn ${i===0?"active":""}" onclick="selectVariant('size','${safe(s)}',this)">${safe(s)}</button>`).join(""); }
+      else { sizeWrap.style.display = "none"; sizesEl.innerHTML = ""; }
 
-      const gal = document.getElementById("mGallery");
-      gal.innerHTML = imgs.map((u, i) =>
-        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""}" onclick="selectGalleryImg(this, '${safe(u)}')">`
-      ).join("");
-
-      const sizeWrap = document.getElementById("mSizeWrap");
-      const sizesEl = document.getElementById("mSizes");
-      if (sizes.length) {
-        sizeWrap.style.display = "block";
-        sizesEl.innerHTML = sizes.map((s, i) =>
-          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVariant('size', '${safe(s)}', this)">${safe(s)}</button>`
-        ).join("");
-      } else {
-        sizeWrap.style.display = "none";
-        sizesEl.innerHTML = "";
-      }
-
-      const colorWrap = document.getElementById("mColorWrap");
-      const colorsEl = document.getElementById("mColors");
-      if (colors.length) {
-        colorWrap.style.display = "block";
-        colorsEl.innerHTML = colors.map((c, i) =>
-          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVariant('color', '${safe(c)}', this)">${safe(c)}</button>`
-        ).join("");
-      } else {
-        colorWrap.style.display = "none";
-        colorsEl.innerHTML = "";
-      }
+      const colorWrap = document.getElementById("mColorWrap"), colorsEl = document.getElementById("mColors");
+      if (colors.length) { colorWrap.style.display = "block"; colorsEl.innerHTML = colors.map((c, i) => `<button type="button" class="var-btn ${i===0?"active":""}" onclick="selectVariant('color','${safe(c)}',this)">${safe(c)}</button>`).join(""); }
+      else { colorWrap.style.display = "none"; colorsEl.innerHTML = ""; }
 
       if (currentUser) {
         if (currentUser.name) document.getElementById("cName").value = currentUser.name;
         if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
       }
-
       document.getElementById("orderMsg").textContent = "";
-      togglePaymentBox();
-      updateTotal();
-      document.getElementById("orderModal").classList.add("open");
+      togglePaymentBox(); updateTotal(); document.getElementById("orderModal").classList.add("open");
     }
 
-    function selectGalleryImg(el, url) {
-      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
-      el.classList.add("active");
-      document.getElementById("mMainImg").src = url;
-    }
-
-    function selectVariant(type, val, btn) {
-      const parent = btn.parentElement;
-      parent.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      if (type === "size") selectedSize = val;
-      if (type === "color") selectedColor = val;
-    }
-
-    function closeModal() {
-      document.getElementById("orderModal").classList.remove("open");
-    }
-
-    function togglePaymentBox() {
-      const method = document.getElementById("cPayment").value;
-      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
-      updateTotal();
-    }
+    function selectGalleryImg(el, url) { document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active")); el.classList.add("active"); document.getElementById("mMainImg").src = url; }
+    function selectVariant(type, val, btn) { btn.parentElement.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); if (type === "size") selectedSize = val; if (type === "color") selectedColor = val; }
+    function closeModal() { document.getElementById("orderModal").classList.remove("open"); }
+    function togglePaymentBox() { document.getElementById("bkashBox").style.display = document.getElementById("cPayment").value === "bkash_advance" ? "block" : "none"; updateTotal(); }
 
     function updateTotal() {
-      const subtotal = Number(activeProduct?.price || 0);
-      const zone = document.getElementById("cZone").value;
-      const shipping = zone === "outside" ? 120 : 70;
-      const method = document.getElementById("cPayment").value;
-      const advance = method === "bkash_advance" ? shipping : 0;
-      const total = subtotal + shipping;
-      const codDue = Math.max(0, total - advance);
-
+      const subtotal = Number(activeProduct?.price || 0), shipping = document.getElementById("cZone").value === "outside" ? 120 : 70;
+      const advance = document.getElementById("cPayment").value === "bkash_advance" ? shipping : 0, total = subtotal + shipping;
       document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
       document.getElementById("sumShipping").textContent = "৳" + shipping;
       document.getElementById("sumAdvance").textContent = "৳" + advance;
-      document.getElementById("sumCod").textContent = "৳" + codDue;
+      document.getElementById("sumCod").textContent = "৳" + Math.max(0, total - advance);
       document.getElementById("bkashDueText").textContent = "৳" + shipping;
       document.getElementById("mTotal").textContent = "৳" + total;
     }
 
     async function startBkashRedirect() {
-      const zone = document.getElementById("cZone").value;
-      const r = await fetch("/api/checkout/bkash/start", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ delivery_zone: zone })
-      });
-      if (r.status === 401) {
-        pendingOrderAfterAuth = false;
-        openAuthModal("login");
-        return;
-      }
+      const r = await fetch("/api/checkout/bkash/start", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ delivery_zone: document.getElementById("cZone").value }) });
+      if (r.status === 401) { pendingOrderAfterAuth = false; openAuthModal("login"); return; }
       const d = await r.json().catch(() => ({}));
       window.open(d.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
     }
 
     async function submitOrder() {
-      const msg = document.getElementById("orderMsg");
-      msg.textContent = "";
+      const msg = document.getElementById("orderMsg"); msg.textContent = "";
       if (!activeProduct) return;
-
-      if (!currentUser) {
-        pendingOrderAfterAuth = true;
-        openAuthModal("login");
-        return;
-      }
-
-      const customerName = document.getElementById("cName").value.trim();
-      const phone = document.getElementById("cPhone").value.trim();
-      const address = document.getElementById("cAddress").value.trim();
-      const zone = document.getElementById("cZone").value;
-      const paymentMethod = document.getElementById("cPayment").value;
-      const bkashSender = document.getElementById("bkashSender").value.trim();
-      const bkashTrxId = document.getElementById("bkashTrxId").value.trim();
-
-      if (!customerName || !phone || !address) {
-        msg.textContent = "নাম, ফোন নম্বর এবং ঠিকানা দিন।";
-        return;
-      }
-
-      const variantParts = [];
-      if (selectedSize) variantParts.push(`Size: ${selectedSize}`);
-      if (selectedColor) variantParts.push(`Colour: ${selectedColor}`);
-
-      const btn = document.getElementById("submitOrderBtn");
-      btn.disabled = true;
-      btn.textContent = "Saving...";
-
+      if (!currentUser) { pendingOrderAfterAuth = true; openAuthModal("login"); return; }
+      const customerName = document.getElementById("cName").value.trim(), phone = document.getElementById("cPhone").value.trim(), address = document.getElementById("cAddress").value.trim();
+      if (!customerName || !phone || !address) { msg.textContent = "নাম, ফোন নম্বর এবং ঠিকানা দিন।"; return; }
+      const variantParts = []; if (selectedSize) variantParts.push(`Size: ${selectedSize}`); if (selectedColor) variantParts.push(`Colour: ${selectedColor}`);
+      const btn = document.getElementById("submitOrderBtn"); btn.disabled = true; btn.textContent = "Saving...";
       try {
         const r = await fetch("/api/orders", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customer_name: customerName,
-            phone,
-            address,
-            delivery_zone: zone,
-            payment_method: paymentMethod,
-            bkash_sender: bkashSender,
-            bkash_trx_id: bkashTrxId,
-            items: [{
-              id: activeProduct.id,
-              qty: 1,
-              variant: variantParts.join(" | ")
-            }]
+          method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({
+            customer_name:customerName, phone, address, delivery_zone:document.getElementById("cZone").value,
+            payment_method:document.getElementById("cPayment").value, bkash_sender:document.getElementById("bkashSender").value.trim(),
+            bkash_trx_id:document.getElementById("bkashTrxId").value.trim(), items:[{ id:activeProduct.id, qty:1, variant:variantParts.join(" | ") }]
           })
         });
         const d = await r.json().catch(() => ({}));
-        if (r.status === 401) {
-          pendingOrderAfterAuth = true;
-          openAuthModal("login");
-          return;
-        }
+        if (r.status === 401) { pendingOrderAfterAuth = true; openAuthModal("login"); return; }
         if (!r.ok) throw new Error(d.error || "Order failed");
         msg.textContent = `Order #${d.orderId} confirmed! Total: ৳${d.total}`;
         await Promise.all([loadProducts(), refreshCatalogCache()]);
-      } catch (err) {
-        msg.textContent = err.message;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Confirm Order";
-      }
+      } catch (err) { msg.textContent = err.message; }
+      finally { btn.disabled = false; btn.textContent = "Confirm Order"; }
     }
 
-    const qInput = document.getElementById("q");
-    const suggestBox = document.getElementById("searchSuggest");
-
-    qInput.addEventListener("input", () => {
-      clearTimeout(suggestTimer);
-      suggestTimer = setTimeout(() => renderSuggestions(qInput.value), 110);
-    });
-
-    qInput.addEventListener("focus", () => {
-      if (qInput.value.trim()) renderSuggestions(qInput.value);
-    });
-
+    const qInput = document.getElementById("q"), suggestBox = document.getElementById("searchSuggest");
+    qInput.addEventListener("input", () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(() => renderSuggestions(qInput.value), 110); });
+    qInput.addEventListener("focus", () => { if (qInput.value.trim()) renderSuggestions(qInput.value); });
     qInput.addEventListener("keydown", (e) => {
-      if (suggestBox.hidden || !suggestItems.length) {
-        if (e.key === "Escape") hideSuggest();
-        return;
-      }
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        suggestActiveIdx = (suggestActiveIdx + 1) % suggestItems.length;
-        highlightSuggest();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        suggestActiveIdx = (suggestActiveIdx - 1 + suggestItems.length) % suggestItems.length;
-        highlightSuggest();
-      } else if (e.key === "Enter" && suggestActiveIdx >= 0) {
-        e.preventDefault();
-        const chosen = suggestItems[suggestActiveIdx]?.product;
-        hideSuggest();
-        if (chosen) openProductByObj(chosen);
-      } else if (e.key === "Escape") {
-        hideSuggest();
-      }
+      if (suggestBox.hidden || !suggestItems.length) { if (e.key === "Escape") hideSuggest(); return; }
+      if (e.key === "ArrowDown") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx + 1) % suggestItems.length; highlightSuggest(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx - 1 + suggestItems.length) % suggestItems.length; highlightSuggest(); }
+      else if (e.key === "Enter" && suggestActiveIdx >= 0) { e.preventDefault(); const chosen = suggestItems[suggestActiveIdx]?.product; hideSuggest(); if (chosen) openProductByObj(chosen); }
+      else if (e.key === "Escape") hideSuggest();
     });
+    function highlightSuggest() { suggestBox.querySelectorAll(".suggest-item[data-idx]").forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx)); }
+    suggestBox.addEventListener("click", (e) => { const row = e.target.closest(".suggest-item[data-idx]"); if (!row) return; const chosen = suggestItems[Number(row.dataset.idx)]?.product; hideSuggest(); if (chosen) openProductByObj(chosen); });
+    document.addEventListener("click", (e) => { if (!e.target.closest(".search-box-wrap")) hideSuggest(); });
 
-    function highlightSuggest() {
-      const rows = suggestBox.querySelectorAll(".suggest-item[data-idx]");
-      rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx));
-    }
-
-    suggestBox.addEventListener("click", (e) => {
-      const row = e.target.closest(".suggest-item[data-idx]");
-      if (!row) return;
-      const chosen = suggestItems[Number(row.dataset.idx)]?.product;
-      hideSuggest();
-      if (chosen) openProductByObj(chosen);
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-box-wrap")) hideSuggest();
-    });
-
-    (async () => {
-      renderSubcats();
-      await Promise.all([checkAuth(), checkAdminSession(), refreshCatalogCache()]);
-      await loadProducts();
-    })();
+    (async () => { renderWinterCards(); await Promise.all([checkAuth(), checkAdminSession(), refreshCatalogCache()]); await loadProducts(); })();
   </script>
 </body>
 </html>
