@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>AMSTOREBD — Fast COD Store</title>
+  <title>AMSTOREBD — Fast COD &amp; bKash Store</title>
   <style>
     :root {
       --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606;
@@ -12,7 +12,6 @@
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
 
-    /* Daraz-style Header */
     header { position:sticky; top:0; z-index:50; background:#fff; border-bottom:1px solid var(--line); }
     .topbar { background:var(--accent); color:#fff; font-size:12px; padding:6px 5%; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
     .topbar a { color:#fff; text-decoration:none; }
@@ -33,16 +32,15 @@
     .search-wrap input { flex:1; border:0; background:transparent; padding:10px 14px; font:inherit; outline:none; }
     .search-wrap button { border:0; background:var(--accent); color:#fff; padding:0 18px; font-weight:700; cursor:pointer; }
 
-    .nav-links { display:flex; align-items:center; gap:10px; font-size:14px; }
-    .nav-links a { color:var(--ink); text-decoration:none; font-weight:600; padding:6px 10px; border-radius:8px; }
-    .nav-links a:hover { background:#f2f4f7; }
+    .nav-links { display:flex; align-items:center; gap:8px; font-size:14px; flex-wrap:wrap; }
+    .nav-links a, .nav-btn { color:var(--ink); text-decoration:none; font-weight:600; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; }
+    .nav-links a:hover, .nav-btn:hover { background:#f2f4f7; }
+    .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
 
-    /* Categories */
     .cats { max-width:1220px; margin:14px auto 0; padding:0 16px; display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
     .cat-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 14px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
     .cat-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
 
-    /* Hero Strip */
     .hero { max-width:1220px; margin:14px auto; padding:0 16px; }
     .hero-card {
       background:linear-gradient(120deg, #101828 0%, #1d2939 60%, #f85606 180%);
@@ -53,7 +51,6 @@
     .hero-card p { margin:0; color:#e4e7ec; font-size:14px; }
     .cod-pill { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); padding:8px 14px; border-radius:10px; font-size:13px; font-weight:600; }
 
-    /* Products Grid */
     main { max-width:1220px; margin:18px auto 48px; padding:0 16px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px; }
     .card {
@@ -73,7 +70,6 @@
     .buy-btn { margin-top:auto; width:100%; border:0; background:var(--ink); color:#fff; padding:10px; border-radius:8px; font-weight:700; cursor:pointer; }
     .buy-btn:hover { background:var(--accent-dark); }
 
-    /* Modal for COD Order */
     .modal-bg { position:fixed; inset:0; background:rgba(16,24,40,.55); display:none; align-items:center; justify-content:center; padding:16px; z-index:100; }
     .modal-bg.open { display:flex; }
     .modal { background:#fff; border-radius:16px; max-width:560px; width:100%; max-height:90vh; overflow:auto; padding:20px; }
@@ -86,8 +82,15 @@
     .field { margin-bottom:10px; }
     .field label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
     .field input, .field select, .field textarea { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font:inherit; }
+    .pay-box { background:#fff7f2; border:1px solid #ffd5bf; border-radius:10px; padding:12px; margin-bottom:12px; font-size:13px; }
+    .pay-box strong { color:#e2136e; }
+    .summary-box { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:13px; margin-bottom:10px; }
+    .summary-row { display:flex; justify-content:space-between; margin:4px 0; }
     .modal-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
     .msg { font-size:14px; font-weight:700; margin-top:8px; }
+    .tabs { display:flex; gap:8px; margin-bottom:14px; }
+    .tab-btn { flex:1; padding:9px; border:1px solid var(--line); background:#f8fafc; border-radius:8px; font-weight:700; cursor:pointer; }
+    .tab-btn.active { background:var(--ink); color:#fff; border-color:var(--ink); }
 
     footer { background:#fff; border-top:1px solid var(--line); padding:20px 16px; text-align:center; font-size:13px; color:var(--muted); }
     footer a { color:var(--ink); text-decoration:none; margin:0 8px; }
@@ -96,7 +99,7 @@
 <body>
   <header>
     <div class="topbar">
-      <span>সারা বাংলাদেশে Cash on Delivery (COD) সুবিধা</span>
+      <span>সারা বাংলাদেশে ডেলিভারি • bKash Advance Delivery Charge (৳70 / ৳120)</span>
       <div>
         <a href="/about.html">About</a> •
         <a href="/contact.html">Contact</a>
@@ -121,6 +124,9 @@
       </form>
 
       <nav class="nav-links">
+        <span id="userBadge" class="meta" style="display:none;font-weight:700;color:var(--ink);"></span>
+        <button id="authOpenBtn" class="nav-btn primary" type="button" onclick="openAuthModal('login')">Login / Register</button>
+        <button id="logoutBtn" class="nav-btn" type="button" style="display:none;" onclick="logoutCustomer()">Logout</button>
         <a href="/admin.html">Admin</a>
       </nav>
     </div>
@@ -139,9 +145,9 @@
     <div class="hero-card">
       <div>
         <h1>AMSTOREBD Marketplace</h1>
-        <p>পছন্দের ভ্যারিয়েন্ট বেছে নিন—অগ্রিম পেমেন্ট ছাড়াই দ্রুত ডেলিভারি।</p>
+        <p>প্রোডাক্ট দেখুন freely—অর্ডার করতে Login/Register করুন এবং ডেলিভারি চার্জ bKash-এ দিন।</p>
       </div>
-      <div class="cod-pill">Inside Dhaka ৳70 • Outside ৳120</div>
+      <div class="cod-pill">Inside Dhaka ৳70 • Outside ৳120 • bKash 01729562141</div>
     </div>
   </section>
 
@@ -150,11 +156,12 @@
     <div id="grid" class="grid"></div>
   </main>
 
+  <!-- Order Modal -->
   <div id="orderModal" class="modal-bg" onclick="if(event.target===this) closeModal()">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h2 id="mTitle" style="margin:0;font-size:20px;"></h2>
-        <button onclick="closeModal()" style="border:0;background:#eef2f6;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+        <button type="button" onclick="closeModal()" style="border:0;background:#eef2f6;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
       </div>
       <img id="mMainImg" src="" alt="" style="width:100%;max-height:280px;object-fit:cover;border-radius:10px;background:#f8fafc;margin-bottom:8px;">
       <div id="mGallery" class="gallery"></div>
@@ -179,11 +186,70 @@
       </div>
       <div class="field"><label>Full Address</label><textarea id="cAddress" rows="2" required placeholder="বাড়ি/রোড, থানা, জেলা"></textarea></div>
 
+      <div class="field">
+        <label>Payment Method</label>
+        <select id="cPayment" onchange="togglePaymentBox()">
+          <option value="bkash_advance">bKash Advance Delivery Charge (Recommended)</option>
+          <option value="cod">Cash on Delivery (COD)</option>
+        </select>
+      </div>
+
+      <div id="bkashBox" class="pay-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <strong>bKash</strong> Send Money: <b>01729562141</b><br>
+            অগ্রিম ডেলিভারি চার্জ: <b id="bkashDueText">৳70</b> (বাকি প্রোডাক্টের দাম COD)
+          </div>
+          <button type="button" class="nav-btn primary" onclick="startBkashRedirect()">Open bKash Page</button>
+        </div>
+        <div class="field" style="margin-top:10px;margin-bottom:6px;">
+          <label>Sender bKash Number</label>
+          <input id="bkashSender" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label>bKash TrxID</label>
+          <input id="bkashTrxId" placeholder="যেমন: 9X7A2B1C4D">
+        </div>
+      </div>
+
+      <div class="summary-box">
+        <div class="summary-row"><span>Product Price</span><span id="sumSubtotal">৳0</span></div>
+        <div class="summary-row"><span>Delivery Charge</span><span id="sumShipping">৳70</span></div>
+        <div class="summary-row"><span>Payable Now (bKash)</span><strong id="sumAdvance" style="color:#e2136e;">৳70</strong></div>
+        <div class="summary-row"><span>Due on Delivery (COD)</span><strong id="sumCod">৳0</strong></div>
+      </div>
+
       <div class="modal-foot">
-        <div>Total (COD): <strong id="mTotal" style="color:var(--accent);font-size:18px;">৳0</strong></div>
-        <button id="submitOrderBtn" class="buy-btn" style="width:auto;padding:10px 18px;" onclick="submitOrder()">Confirm COD Order</button>
+        <div>Total: <strong id="mTotal" style="color:var(--accent);font-size:18px;">৳0</strong></div>
+        <button id="submitOrderBtn" type="button" class="buy-btn" style="width:auto;padding:10px 18px;" onclick="submitOrder()">Confirm Order</button>
       </div>
       <div id="orderMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-bg" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal" style="max-width:420px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:19px;">Customer Account</h2>
+        <button type="button" onclick="closeAuthModal()" style="border:0;background:#eef2f6;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+      </div>
+      <p class="meta" style="margin:0 0 12px;">অর্ডার কনফার্ম করার জন্য Login বা Register করুন।</p>
+      <div class="tabs">
+        <button id="tabLogin" type="button" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
+        <button id="tabRegister" type="button" class="tab-btn" onclick="switchAuthTab('register')">Register</button>
+      </div>
+
+      <form id="authForm" onsubmit="submitAuth(event)">
+        <div id="regFields" style="display:none;">
+          <div class="field"><label>Full Name</label><input id="authName" placeholder="আপনার নাম"></div>
+          <div class="field"><label>Email (optional)</label><input id="authEmail" type="email" placeholder="you@example.com"></div>
+        </div>
+        <div class="field"><label>Phone Number</label><input id="authPhone" required placeholder="01XXXXXXXXX"></div>
+        <div class="field"><label>Password (min 6 chars)</label><input id="authPassword" type="password" required placeholder="••••••"></div>
+        <button id="authSubmitBtn" type="submit" class="buy-btn">Login</button>
+      </form>
+      <div id="authMsg" class="msg"></div>
     </div>
   </div>
 
@@ -199,11 +265,110 @@
     let productsCache = [];
     let activeProduct = null;
     let selectedVariant = "";
+    let currentUser = null;
+    let authMode = "login";
+    let pendingOrderAfterAuth = false;
 
     const fallbackImg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23f2f4f7'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23667085' font-family='sans-serif' font-size='20'%3EAMSTOREBD%3C/text%3E%3C/svg%3E";
 
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    async function checkAuth() {
+      try {
+        const r = await fetch("/api/auth/me", { credentials: "same-origin" });
+        const d = await r.json().catch(() => ({}));
+        currentUser = d.user || null;
+      } catch {
+        currentUser = null;
+      }
+      renderAuthNav();
+      if (currentUser) {
+        const nameEl = document.getElementById("cName");
+        const phoneEl = document.getElementById("cPhone");
+        if (nameEl && !nameEl.value) nameEl.value = currentUser.name || "";
+        if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone || "";
+      }
+    }
+
+    function renderAuthNav() {
+      const badge = document.getElementById("userBadge");
+      const openBtn = document.getElementById("authOpenBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+      if (currentUser) {
+        badge.textContent = `Hi, ${currentUser.name}`;
+        badge.style.display = "inline-block";
+        openBtn.style.display = "none";
+        logoutBtn.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+        openBtn.style.display = "inline-block";
+        logoutBtn.style.display = "none";
+      }
+    }
+
+    function openAuthModal(mode = "login") {
+      switchAuthTab(mode);
+      document.getElementById("authMsg").textContent = "";
+      document.getElementById("authModal").classList.add("open");
+    }
+
+    function closeAuthModal() {
+      pendingOrderAfterAuth = false;
+      document.getElementById("authModal").classList.remove("open");
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      const isReg = mode === "register";
+      document.getElementById("tabLogin").classList.toggle("active", !isReg);
+      document.getElementById("tabRegister").classList.toggle("active", isReg);
+      document.getElementById("regFields").style.display = isReg ? "block" : "none";
+      document.getElementById("authSubmitBtn").textContent = isReg ? "Create Account & Continue" : "Login & Continue";
+    }
+
+    async function submitAuth(e) {
+      e.preventDefault();
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "";
+      const phone = document.getElementById("authPhone").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const name = document.getElementById("authName").value.trim();
+      const email = document.getElementById("authEmail").value.trim();
+
+      const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+      const payload = authMode === "register" ? { name, phone, email, password } : { phone, password };
+
+      try {
+        const r = await fetch(endpoint, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "Authentication failed");
+        currentUser = data.user;
+        renderAuthNav();
+        const shouldSubmit = pendingOrderAfterAuth;
+        closeAuthModal();
+        if (currentUser) {
+          document.getElementById("cName").value = currentUser.name || "";
+          document.getElementById("cPhone").value = currentUser.phone || "";
+        }
+        if (shouldSubmit && activeProduct) {
+          await submitOrder();
+        }
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function logoutCustomer() {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      currentUser = null;
+      renderAuthNav();
     }
 
     document.querySelectorAll(".cat-btn").forEach(btn => {
@@ -257,7 +422,7 @@
                   ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
                 <div class="meta">${safe(p.category || "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
-                <button class="buy-btn" onclick="openOrder(${idx})">Order (COD)</button>
+                <button class="buy-btn" type="button" onclick="openOrder(${idx})">Order Now</button>
               </div>
             </article>
           `;
@@ -304,7 +469,13 @@
         varBox.innerHTML = "";
       }
 
+      if (currentUser) {
+        if (!document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name || "";
+        if (!document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone || "";
+      }
+
       document.getElementById("orderMsg").textContent = "";
+      togglePaymentBox();
       updateTotal();
       document.getElementById("orderModal").classList.add("open");
     }
@@ -321,10 +492,26 @@
       el.classList.add("active");
     }
 
+    function togglePaymentBox() {
+      const method = document.getElementById("cPayment").value;
+      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
+      updateTotal();
+    }
+
     function updateTotal() {
       if (!activeProduct) return;
+      const subtotal = Number(activeProduct.price || 0);
       const shipping = document.getElementById("cZone").value === "inside" ? 70 : 120;
-      const total = Number(activeProduct.price || 0) + shipping;
+      const total = subtotal + shipping;
+      const method = document.getElementById("cPayment").value;
+      const advance = method === "bkash_advance" ? shipping : 0;
+      const codDue = Math.max(0, total - advance);
+
+      document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
+      document.getElementById("sumShipping").textContent = "৳" + shipping;
+      document.getElementById("sumAdvance").textContent = "৳" + advance;
+      document.getElementById("sumCod").textContent = "৳" + codDue;
+      document.getElementById("bkashDueText").textContent = "৳" + shipping;
       document.getElementById("mTotal").textContent = "৳" + total;
     }
 
@@ -332,23 +519,62 @@
       document.getElementById("orderModal").classList.remove("open");
     }
 
+    async function startBkashRedirect() {
+      const msg = document.getElementById("orderMsg");
+      await checkAuth();
+      if (!currentUser) {
+        pendingOrderAfterAuth = false;
+        openAuthModal("login");
+        return;
+      }
+      const zone = document.getElementById("cZone").value;
+      try {
+        const r = await fetch("/api/checkout/bkash/start", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ delivery_zone: zone })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "bKash start failed");
+        window.open(data.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
+        msg.textContent = `01729562141-এ ৳${data.advance_amount} পাঠিয়ে TrxID বসিয়ে Confirm Order দিন।`;
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
     async function submitOrder() {
       const msg = document.getElementById("orderMsg");
+      msg.textContent = "";
+      await checkAuth();
+      if (!currentUser) {
+        pendingOrderAfterAuth = true;
+        openAuthModal("login");
+        return;
+      }
+
       const customer_name = document.getElementById("cName").value.trim();
       const phone = document.getElementById("cPhone").value.trim();
       const address = document.getElementById("cAddress").value.trim();
       const zone = document.getElementById("cZone").value;
-      const shipping = zone === "inside" ? 70 : 120;
-      const total = Number(activeProduct.price || 0) + shipping;
+      const payment_method = document.getElementById("cPayment").value;
+      const bkash_sender = document.getElementById("bkashSender").value.trim();
+      const bkash_trx_id = document.getElementById("bkashTrxId").value.trim();
 
       if (!customer_name || !phone || !address) {
         msg.textContent = "নাম, ফোন নম্বর ও ঠিকানা দিন।";
+        return;
+      }
+      if (payment_method === "bkash_advance" && !bkash_trx_id) {
+        msg.textContent = "bKash ডেলিভারি চার্জের TrxID দিন।";
         return;
       }
 
       try {
         const r = await fetch("/api/orders", {
           method: "POST",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             product_id: activeProduct.id,
@@ -358,21 +584,27 @@
             phone,
             address,
             delivery_zone: zone,
-            shipping,
-            total
+            payment_method,
+            bkash_sender,
+            bkash_trx_id
           })
         });
         const data = await r.json().catch(() => ({}));
+        if (r.status === 401) {
+          pendingOrderAfterAuth = true;
+          openAuthModal("login");
+          return;
+        }
         if (!r.ok) throw new Error(data.error || "Order failed");
         msg.textContent = `অর্ডার কনফার্ম হয়েছে! Order #${data.id ?? data.orderId ?? ""}`;
-        document.getElementById("cName").value = "";
-        document.getElementById("cPhone").value = "";
         document.getElementById("cAddress").value = "";
+        document.getElementById("bkashTrxId").value = "";
       } catch (e) {
         msg.textContent = e.message;
       }
     }
 
+    checkAuth();
     loadProducts();
   </script>
 </body>
