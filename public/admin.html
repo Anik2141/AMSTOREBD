@@ -73,7 +73,7 @@
         <h2>Add product</h2>
         <p class="muted">ডিভাইস থেকে ইচ্ছামতো ছবি সিলেক্ট করো (যেমন ৩টা বা তার বেশি) অথবা নিচে URL দাও।</p>
         <div class="grid">
-          <div><label>Product name</label><input id="pname" placeholder="যেমন: Royal Oud Attar 6ml"></div>
+          <div><label>Product name</label><input id="pname" placeholder="যেমন: Denim Jacket"></div>
           <div>
             <label>Category</label>
             <select id="category">
@@ -88,8 +88,9 @@
           <div><label>Old / MRP Price (BDT)</label><input id="compare_price" type="number" min="0" placeholder="990"></div>
           <div><label>Stock</label><input id="stock" type="number" min="0" value="50"></div>
           <div><label>Supplier name</label><input id="supplier" value="ShopBase BD"></div>
-          <div><label>Supplier SKU / product code</label><input id="sku" placeholder="SB-ATTAR-06"></div>
-          <div><label>Variants (comma separated)</label><input id="variants" placeholder="3ml, 6ml, 12ml"></div>
+          <div><label>Supplier SKU / product code</label><input id="sku" placeholder="SB-DENIM-01"></div>
+          <div><label>Sizes (comma separated)</label><input id="sizes" placeholder="M, L, XL"></div>
+          <div><label>Colours (comma separated)</label><input id="colours" placeholder="Light Blue, Mid Wash, Black"></div>
           <div class="full">
             <label>Upload images from device (multiple allowed)</label>
             <input id="imageFiles" type="file" accept="image/*" multiple onchange="handleFileUpload(event)">
@@ -140,7 +141,8 @@
     const stock = document.getElementById("stock");
     const supplier = document.getElementById("supplier");
     const sku = document.getElementById("sku");
-    const variants = document.getElementById("variants");
+    const sizesInput = document.getElementById("sizes");
+    const coloursInput = document.getElementById("colours");
     const description = document.getElementById("description");
 
     let uploadedImages = [];
@@ -283,7 +285,8 @@
       ordersEl.innerHTML = list.map(o => `
         <div class="order-card">
           <b>#${safe(o.id)}</b> — ${safe(o.customer_name || "")} (${safe(o.phone || "")}) — ৳${safe(o.total || 0)}
-          <div class="muted">${safe(o.address || "")} | Variant: ${safe(o.variant || "-")}</div>
+          <div class="muted">${safe(o.address || "")} | Variant: ${safe(o.variant || "-")} | Payment: ${safe(o.payment_method || "COD")} (${safe(o.payment_status || "")})</div>
+          ${o.bkash_trx_id ? `<div class="muted">bKash Sender: ${safe(o.bkash_sender || "-")} | TrxID: <b>${safe(o.bkash_trx_id)}</b> | Advance: ৳${safe(o.advance_paid || 0)}</div>` : ""}
           <select id="st_${o.id}">
             ${["Pending","Confirmed","Packed","Shipped","Delivered","Cancelled"].map(st =>
               `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`
@@ -311,6 +314,7 @@
       box.innerHTML = list.map(p => {
         const imgs = Array.isArray(p.images) ? p.images : [];
         const thumb = imgs[0] || "";
+        const varsText = Array.isArray(p.variants) && p.variants.length ? p.variants.join(" | ") : "-";
         return `
           <div class="prod-card">
             <div class="prod-row">
@@ -318,7 +322,8 @@
                 ${thumb ? `<img src="${safe(thumb)}" alt="">` : ""}
                 <div>
                   <b>${safe(p.name)}</b> <span class="muted">(${safe(p.category || "")})</span><br>
-                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? "-")} | SKU: ${safe(p.sku || "-")}</span>
+                  <span class="muted">৳${safe(p.price)} | Stock: ${safe(p.stock ?? "-")} | SKU: ${safe(p.sku || "-")}</span><br>
+                  <span class="muted">Variants: ${safe(varsText)}</span>
                 </div>
               </div>
               <button class="secondary" onclick="deleteProduct(${p.id})">Delete</button>
@@ -336,7 +341,12 @@
     async function addProduct() {
       prodMsg.textContent = "";
       const imgs = uploadedImages.concat(getUrlImages());
-      const vars = variants.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const sizes = sizesInput.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const colours = coloursInput.value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const vars = [];
+      if (sizes.length) vars.push(`Size: ${sizes.join(" | ")}`);
+      if (colours.length) vars.push(`Colour: ${colours.join(" | ")}`);
+
       if (!pname.value.trim()) {
         prodMsg.textContent = "Product name দাও।";
         return;
@@ -360,7 +370,7 @@
           })
         });
         prodMsg.textContent = "Saved!";
-        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; variants.value = ""; images.value = ""; description.value = "";
+        pname.value = ""; price.value = ""; compare_price.value = ""; sku.value = ""; sizesInput.value = ""; coloursInput.value = ""; images.value = ""; description.value = "";
         clearUploadedFiles();
         await products();
       } catch (e) {
