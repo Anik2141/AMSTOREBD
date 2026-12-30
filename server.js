@@ -212,12 +212,35 @@ app.post("/api/auth/request-otp", async (req, res) => {
     "INSERT INTO otp_verifications(target,channel,code_hash,payload_json,expires_at) VALUES(?,?,?,?,?)"
   ).run(target.toLowerCase(), channel, hashOtp(code), payload, expiresAt);
 
-  // TODO: Production-e email hole SMTP/Resend, phone hole SMS gateway diye `code` পাঠাও।
+  let mailSent = false;
+  if (channel === "email" && process.env.RESEND_API_KEY) {
+    try {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: process.env.MAIL_FROM || "AMSTOREBD <onboarding@resend.dev>",
+          to: [email],
+          subject: "AMSTOREBD Verification Code",
+          html: `<p>আপনার ৬ ডিজিটের OTP কোড: <b>${code}</b></p><p>এটি ৫ মিনিট পর্যন্ত কার্যকর থাকবে।</p>`
+        })
+      });
+      mailSent = r.ok;
+    } catch (err) {
+      console.error("OTP mail error:", err.message);
+    }
+  }
+
   const response = {
     ok: true,
-    message: `${target}-এ ৬ ডিজিটের verification code পাঠানো হয়েছে।`
+    message: mailSent
+      ? `${target}-এ ৬ ডিজিটের verification code পাঠানো হয়েছে।`
+      : `${target}-এর জন্য OTP তৈরি হয়েছে (mail gateway কনফিগার না থাকলে inbox-এ যাবে না)।`
   };
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== "production" || !mailSent) {
     response.dev_otp = code;
   }
   res.json(response);
