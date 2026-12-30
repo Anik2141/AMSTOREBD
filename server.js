@@ -51,9 +51,13 @@ CREATE TABLE IF NOT EXISTS products(
   name TEXT NOT NULL,
   category TEXT NOT NULL,
   price INTEGER NOT NULL,
+  compare_price INTEGER NOT NULL DEFAULT 0,
+  stock INTEGER NOT NULL DEFAULT 50,
   supplier TEXT NOT NULL DEFAULT 'ShopBase BD',
   supplier_sku TEXT DEFAULT '',
   description TEXT DEFAULT '',
+  images_json TEXT NOT NULL DEFAULT '[]',
+  variants_json TEXT NOT NULL DEFAULT '[]',
   active INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS orders(
@@ -61,6 +65,8 @@ CREATE TABLE IF NOT EXISTS orders(
   customer_name TEXT NOT NULL,
   phone TEXT NOT NULL,
   address TEXT NOT NULL,
+  delivery_zone TEXT NOT NULL DEFAULT 'inside',
+  shipping INTEGER NOT NULL DEFAULT 70,
   payment_method TEXT NOT NULL,
   payment_status TEXT NOT NULL DEFAULT 'cod_due',
   status TEXT NOT NULL DEFAULT 'new',
@@ -72,11 +78,46 @@ CREATE TABLE IF NOT EXISTS order_items(
   order_id INTEGER NOT NULL,
   product_id INTEGER NOT NULL,
   product_name TEXT NOT NULL,
+  variant TEXT DEFAULT '',
   qty INTEGER NOT NULL,
   unit_price INTEGER NOT NULL,
   FOREIGN KEY(order_id) REFERENCES orders(id)
 );
 `);
+
+function safeJson(raw, fallback) {
+  try {
+    const parsed = JSON.parse(raw || "");
+    return Array.isArray(fallback) ? (Array.isArray(parsed) ? parsed : fallback) : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function ensureColumn(table, col, def) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
+  if (!cols.includes(col)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  }
+}
+
+ensureColumn("products", "compare_price", "INTEGER NOT NULL DEFAULT 0");
+ensureColumn("products", "stock", "INTEGER NOT NULL DEFAULT 50");
+ensureColumn("products", "images_json", "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn("products", "variants_json", "TEXT NOT NULL DEFAULT '[]'");
+ensureColumn("orders", "delivery_zone", "TEXT NOT NULL DEFAULT 'inside'");
+ensureColumn("orders", "shipping", "INTEGER NOT NULL DEFAULT 70");
+ensureColumn("order_items", "variant", "TEXT DEFAULT ''");
+
+function normalizeStringArray(val) {
+  if (Array.isArray(val)) {
+    return val.map(v => String(v || "").trim()).filter(Boolean).slice(0, 12);
+  }
+  if (typeof val === "string") {
+    return val.split(/[\n,]+/).map(v => v.trim()).filter(Boolean).slice(0, 12);
+  }
+  return [];
+}
 
 const adminUser = process.env.ADMIN_USER || "admin";
 const adminPass = process.env.ADMIN_PASSWORD;
@@ -88,51 +129,116 @@ if (adminPass && !db.prepare("SELECT id FROM users WHERE username=?").get(adminU
 const auth = (req, res, next) =>
   req.session.user ? next() : res.status(401).json({ error: "Admin login required" });
 
-app.get("/api/products", (req, res) =>
-  res.json(
-    db.prepare(
-      "SELECT id,name,category,price,description FROM products WHERE active=1 ORDER BY id DESC"
-    ).all()
-  )
-);
+app.get("/api/products", (req, res) => {
+  const q = String(req.query.q || "").trim().toLowerCase();
+  const category = String(req.query.category || "").trim();
+
+  const rows = db.prepare(
+    "SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json FROM products WHERE active=1 ORDER BY id DESC"
+  ).all();
+
+  const products = rows
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      price: p.price,
+      compare_price: p.compare_price,
+      stock: p.stock,
+      supplier: p.supplier,
+      sku: p.supplier_sku,
+      supplier_sku: p.supplier_sku,
+      description: p.description,
+      images: safeJson(p.images_json, []),
+      variants: safeJson(p.variants_json, [])
+    }))
+    .filter(p => {
+      const catOk = !category || category === "All" || p.category === category;
+      const qOk =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.description.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+
+  res.json({ products });
+});
 
 app.post("/api/orders", (req, res) => {
-  const { name, phone, address, items } = req.body || {};
-  if (!name || !phone || !address || !Array.isArray(items) || !items.length) {
+  const body = req.body || {};
+  const customerName = body.customer_name || body.name;
+  const phone = body.phone;
+  const address = body.address;
+  const zone = body.delivery_zone === "outside" ? "outside" : "inside";
+  const shipping = zone === "outside" ? 120 : 70;
+
+  let rawItems = Array.isArray(body.items) ? body.items : [];
+  if (!rawItems.length && body.product_id) {
+    rawItems = [{
+      id: body.product_id,
+      qty: body.qty || 1,
+      variant: body.variant || ""
+    }];
+  }
+
+  if (!customerName || !phone || !address || !rawItems.length) {
     return res.status(400).json({ error: "Please complete all order fields." });
   }
+
   const paymentMethod = "COD";
   const valid = [];
-  for (const item of items) {
-    const p = db.prepare("SELECT id,name,price FROM products WHERE id=? AND active=1").get(Number(item.id));
+
+  for (const item of rawItems) {
+    const p = db.prepare("SELECT id,name,price,stock FROM products WHERE id=? AND active=1").get(Number(item.id));
     const qty = Number(item.qty);
     if (!p || !Number.isInteger(qty) || qty < 1 || qty > 20) {
       return res.status(400).json({ error: "Invalid product or quantity." });
     }
-    valid.push({ ...p, qty });
+    if (p.stock < qty) {
+      return res.status(400).json({ error: `${p.name} is out of stock.` });
+    }
+    const variant = String(item.variant || body.variant || "").slice(0, 80);
+    valid.push({ ...p, qty, variant });
   }
-  const total = valid.reduce((s, p) => s + p.price * p.qty, 0);
+
+  const subtotal = valid.reduce((s, p) => s + p.price * p.qty, 0);
+  const total = subtotal + shipping;
+
   const create = db.transaction(() => {
     const info = db.prepare(
-      "INSERT INTO orders(customer_name,phone,address,payment_method,payment_status,total) VALUES(?,?,?,?,?,?)"
+      "INSERT INTO orders(customer_name,phone,address,delivery_zone,shipping,payment_method,payment_status,total) VALUES(?,?,?,?,?,?,?,?)"
     ).run(
-      String(name).slice(0, 100),
+      String(customerName).slice(0, 100),
       String(phone).slice(0, 30),
       String(address).slice(0, 500),
+      zone,
+      shipping,
       paymentMethod,
       "cod_due",
       total
     );
     const orderId = info.lastInsertRowid;
     const add = db.prepare(
-      "INSERT INTO order_items(order_id,product_id,product_name,qty,unit_price) VALUES(?,?,?,?,?)"
+      "INSERT INTO order_items(order_id,product_id,product_name,variant,qty,unit_price) VALUES(?,?,?,?,?,?)"
     );
-    valid.forEach(p => add.run(orderId, p.id, p.name, p.qty, p.price));
+    const decStock = db.prepare(
+      "UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?"
+    );
+    for (const p of valid) {
+      add.run(orderId, p.id, p.name, p.variant, p.qty, p.price);
+      decStock.run(p.qty, p.id);
+    }
     return orderId;
   });
+
   const orderId = create();
   res.status(201).json({
+    id: orderId,
     orderId,
+    subtotal,
+    shipping,
     total,
     paymentMethod,
     paymentStatus: "cod_due",
@@ -158,20 +264,24 @@ app.get("/api/admin/me", auth, (req, res) => res.json(req.session.user));
 
 app.get("/api/admin/orders", auth, (req, res) => {
   const orders = db.prepare("SELECT * FROM orders ORDER BY id DESC LIMIT 200").all();
-  const get = db.prepare("SELECT product_name,qty,unit_price FROM order_items WHERE order_id=?");
-  res.json(orders.map(o => ({ ...o, items: get.all(o.id) })));
+  const get = db.prepare("SELECT product_name,variant,qty,unit_price FROM order_items WHERE order_id=?");
+  res.json(orders.map(o => {
+    const items = get.all(o.id);
+    const variantSummary = items.map(i => i.variant).filter(Boolean).join(", ");
+    return { ...o, items, variant: variantSummary };
+  }));
 });
 
 app.get("/api/admin/supplier-export.csv", auth, (req, res) => {
   const rows = db.prepare(`
-    SELECT o.id,o.customer_name,o.phone,o.address,oi.product_name,oi.qty
+    SELECT o.id,o.customer_name,o.phone,o.address,oi.product_name,oi.variant,oi.qty
     FROM orders o JOIN order_items oi ON oi.order_id=o.id
-    WHERE o.status IN ('new','supplier_ordered') ORDER BY o.id ASC
+    WHERE o.status IN ('new','Pending','Confirmed','Packed','supplier_ordered') ORDER BY o.id ASC
   `).all();
   const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [['Store Order ID', 'Customer Name', 'Phone', 'Delivery Address', 'Product', 'Quantity'].map(cell).join(',')];
+  const lines = [['Store Order ID', 'Customer Name', 'Phone', 'Delivery Address', 'Product', 'Variant', 'Quantity'].map(cell).join(',')];
   for (const r of rows) {
-    lines.push([r.id, r.customer_name, r.phone, r.address, r.product_name, r.qty].map(cell).join(','));
+    lines.push([r.id, r.customer_name, r.phone, r.address, r.product_name, r.variant, r.qty].map(cell).join(','));
   }
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="am-store-shopbase-bd-orders.csv"');
@@ -179,7 +289,7 @@ app.get("/api/admin/supplier-export.csv", auth, (req, res) => {
 });
 
 app.patch("/api/admin/orders/:id", auth, (req, res) => {
-  const allowed = ["new", "supplier_ordered", "shipped", "delivered", "cancelled"];
+  const allowed = ["new", "Pending", "Confirmed", "Packed", "Shipped", "Delivered", "Cancelled", "supplier_ordered", "shipped", "delivered", "cancelled"];
   const status = req.body.status;
   if (!allowed.includes(status)) return res.status(400).json({ error: "Invalid status" });
   const info = db.prepare("UPDATE orders SET status=? WHERE id=?").run(status, Number(req.params.id));
@@ -187,13 +297,38 @@ app.patch("/api/admin/orders/:id", auth, (req, res) => {
 });
 
 app.post("/api/admin/products", auth, (req, res) => {
-  const { name, category, price, supplier, supplierSku, description } = req.body || {};
-  if (!name || !category || !Number.isInteger(Number(price)) || Number(price) < 1) {
+  const body = req.body || {};
+  const name = String(body.name || "").trim();
+  const category = String(body.category || "Fashion").trim();
+  const price = Number(body.price);
+  const comparePrice = Math.max(0, Number(body.compare_price || 0) || 0);
+  const stock = Math.max(0, Number(body.stock ?? 50) || 0);
+  const supplier = String(body.supplier || "ShopBase BD").trim();
+  const sku = String(body.sku || body.supplierSku || body.supplier_sku || "").trim();
+  const description = String(body.description || "").trim();
+
+  const images = normalizeStringArray(body.images);
+  const variants = normalizeStringArray(body.variants);
+
+  if (!name || !category || !Number.isFinite(price) || price < 1) {
     return res.status(400).json({ error: "Name, category and valid price required" });
   }
+
   const r = db.prepare(
-    "INSERT INTO products(name,category,price,supplier,supplier_sku,description) VALUES(?,?,?,?,?,?)"
-  ).run(name, category, Number(price), supplier || "ShopBase BD", supplierSku || "", description || "");
+    `INSERT INTO products(name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`
+  ).run(
+    name,
+    category,
+    Math.round(price),
+    Math.round(comparePrice),
+    Math.round(stock),
+    supplier,
+    sku,
+    description,
+    JSON.stringify(images),
+    JSON.stringify(variants)
+  );
   res.status(201).json({ id: r.lastInsertRowid });
 });
 
