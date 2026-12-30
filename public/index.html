@@ -78,7 +78,7 @@
     .gallery { display:flex; gap:8px; overflow-x:auto; margin-bottom:12px; }
     .gallery img { width:72px; height:72px; object-fit:cover; border-radius:8px; border:2px solid transparent; cursor:pointer; }
     .gallery img.active { border-color:var(--accent); }
-    .variants { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 14px; }
+    .variants { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 12px; }
     .var-btn { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:8px; font-size:13px; cursor:pointer; }
     .var-btn.active { border-color:var(--accent); background:var(--badge); color:var(--accent); font-weight:700; }
     .field { margin-bottom:10px; }
@@ -180,8 +180,11 @@
       </div>
       <p id="mDesc" class="meta" style="margin:0 0 10px;"></p>
 
-      <div id="mVarWrap" style="display:none;">
-        <div class="field"><label>Variant</label><div id="mVariants" class="variants"></div></div>
+      <div id="mSizeWrap" style="display:none;">
+        <div class="field"><label>Size</label><div id="mSizes" class="variants"></div></div>
+      </div>
+      <div id="mColorWrap" style="display:none;">
+        <div class="field"><label>Colour</label><div id="mColors" class="variants"></div></div>
       </div>
 
       <div class="field"><label>Customer Name</label><input id="cName" required placeholder="আপনার নাম"></div>
@@ -248,7 +251,6 @@
         <button id="tabRegister" type="button" class="tab-btn" onclick="switchAuthTab('register')">Register</button>
       </div>
 
-      <!-- Login Form -->
       <form id="loginForm" onsubmit="submitLogin(event)">
         <div class="field">
           <label>Email or Mobile Number</label>
@@ -261,7 +263,6 @@
         <button type="submit" class="buy-btn">Login</button>
       </form>
 
-      <!-- Register Form with OTP -->
       <form id="registerForm" style="display:none;" onsubmit="submitRegisterVerify(event)">
         <div class="field">
           <label>Full Name</label>
@@ -309,7 +310,8 @@
     let currentCat = "All";
     let productsCache = [];
     let activeProduct = null;
-    let selectedVariant = "";
+    let selectedSize = "";
+    let selectedColor = "";
     let currentUser = null;
     let pendingOrderAfterAuth = false;
     let otpTarget = "";
@@ -318,6 +320,55 @@
 
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function parseSizeAndColor(variants) {
+      const list = Array.isArray(variants) ? variants : [];
+      const sizes = [];
+      const colors = [];
+      const sizeSet = new Set(["xs","s","m","l","xl","xxl","xxxl","28","30","32","34","36","38","40","42"]);
+
+      for (const raw of list) {
+        const item = String(raw || "").trim();
+        if (!item) continue;
+
+        const sizeMatch = item.match(/^size\s*[:=-]\s*(.+)$/i);
+        const colorMatch = item.match(/^(colou?r)\s*[:=-]\s*(.+)$/i);
+        if (sizeMatch) {
+          sizeMatch[1].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => sizes.push(x));
+          continue;
+        }
+        if (colorMatch) {
+          colorMatch[2].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => colors.push(x));
+          continue;
+        }
+
+        const parts = item.split(/\s*[-/]\s*/);
+        if (parts.length === 2) {
+          const [a, b] = parts;
+          if (sizeSet.has(a.toLowerCase())) {
+            sizes.push(a);
+            colors.push(b);
+            continue;
+          }
+          if (sizeSet.has(b.toLowerCase())) {
+            colors.push(a);
+            sizes.push(b);
+            continue;
+          }
+        }
+
+        if (sizeSet.has(item.toLowerCase())) {
+          sizes.push(item);
+        } else {
+          colors.push(item);
+        }
+      }
+
+      return {
+        sizes: [...new Set(sizes)],
+        colors: [...new Set(colors)]
+      };
     }
 
     async function checkAuth() {
@@ -435,4 +486,140 @@
                 <div class="price-row">
                   <span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
-                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • Stock: ${safe(p.
+                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
+                <button class="buy-btn" type="button" onclick="openOrder(${idx})">Order Now</button>
+              </div>
+            </article>
+          `;
+        }).join("");
+      } catch {
+        statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে।";
+      }
+    }
+
+    function openOrder(idx) {
+      const p = productsCache[idx];
+      if (!p) return;
+      activeProduct = p;
+
+      const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
+      const { sizes, colors } = parseSizeAndColor(p.variants);
+      selectedSize = sizes[0] || "";
+      selectedColor = colors[0] || "";
+
+      document.getElementById("mTitle").textContent = p.name;
+      document.getElementById("mPrice").textContent = "৳" + Number(p.price || 0);
+      const oldEl = document.getElementById("mOldPrice");
+      const cmp = Number(p.compare_price || 0);
+      oldEl.textContent = cmp > Number(p.price || 0) ? "৳" + cmp : "";
+      document.getElementById("mDesc").textContent = p.description || "";
+
+      const mainImg = document.getElementById("mMainImg");
+      mainImg.src = imgs[0];
+      mainImg.onerror = () => { mainImg.src = fallbackImg; };
+
+      const gal = document.getElementById("mGallery");
+      gal.innerHTML = imgs.map((u, i) =>
+        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""}" onclick="setMainImg(this, '${safe(u)}')" onerror="this.src='${fallbackImg}'">`
+      ).join("");
+
+      const sizeWrap = document.getElementById("mSizeWrap");
+      const sizeBox = document.getElementById("mSizes");
+      if (sizes.length) {
+        sizeWrap.style.display = "block";
+        sizeBox.innerHTML = sizes.map((s, i) =>
+          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="pickSize(this, '${safe(s)}')">${safe(s)}</button>`
+        ).join("");
+      } else {
+        sizeWrap.style.display = "none";
+        sizeBox.innerHTML = "";
+      }
+
+      const colorWrap = document.getElementById("mColorWrap");
+      const colorBox = document.getElementById("mColors");
+      if (colors.length) {
+        colorWrap.style.display = "block";
+        colorBox.innerHTML = colors.map((c, i) =>
+          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="pickColor(this, '${safe(c)}')">${safe(c)}</button>`
+        ).join("");
+      } else {
+        colorWrap.style.display = "none";
+        colorBox.innerHTML = "";
+      }
+
+      if (currentUser) {
+        if (!document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name || "";
+        if (!document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone || "";
+      }
+
+      document.getElementById("orderMsg").textContent = "";
+      togglePaymentBox();
+      updateTotal();
+      document.getElementById("orderModal").classList.add("open");
+    }
+
+    function setMainImg(el, url) {
+      document.getElementById("mMainImg").src = url;
+      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function pickSize(el, s) {
+      selectedSize = s;
+      document.querySelectorAll("#mSizes .var-btn").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function pickColor(el, c) {
+      selectedColor = c;
+      document.querySelectorAll("#mColors .var-btn").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function togglePaymentBox() {
+      const method = document.getElementById("cPayment").value;
+      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
+      updateTotal();
+    }
+
+    function updateTotal() {
+      if (!activeProduct) return;
+      const subtotal = Number(activeProduct.price || 0);
+      const shipping = document.getElementById("cZone").value === "inside" ? 70 : 120;
+      const total = subtotal + shipping;
+      const method = document.getElementById("cPayment").value;
+      const advance = method === "bkash_advance" ? shipping : 0;
+      const codDue = Math.max(0, total - advance);
+
+      document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
+      document.getElementById("sumShipping").textContent = "৳" + shipping;
+      document.getElementById("sumAdvance").textContent = "৳" + advance;
+      document.getElementById("sumCod").textContent = "৳" + codDue;
+      document.getElementById("bkashDueText").textContent = "৳" + shipping;
+      document.getElementById("mTotal").textContent = "৳" + total;
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("open");
+    }
+
+    async function startBkashRedirect() {
+      const msg = document.getElementById("orderMsg");
+      await checkAuth();
+      if (!currentUser) {
+        pendingOrderAfterAuth = false;
+        openAuthModal("login");
+        return;
+      }
+      const zone = document.getElementById("cZone").value;
+      try {
+        const r = await fetch("/api/checkout/bkash/start", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ delivery_zone: zone })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "bKash start failed");
+        window.open(data.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
+        msg.textContent = `01
