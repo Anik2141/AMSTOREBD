@@ -12,30 +12,21 @@
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
 
-    /* First-visit Splash Logo */
-    #amSplash {
-      position:fixed; inset:0; background:#fff; display:flex; align-items:center;
-      justify-content:center; z-index:9999; transition:opacity .32s ease;
-    }
-    .splash-box { text-align:center; animation:splashPop .4s ease-out; }
-    .splash-title { font-size:34px; font-weight:900; color:var(--accent); letter-spacing:-1px; }
-    .splash-sub { font-size:13px; color:var(--muted); margin-top:4px; }
-    @keyframes splashPop {
-      from { opacity:0; transform:scale(.94); }
-      to { opacity:1; transform:scale(1); }
-    }
-
     /* Daraz-style Header */
     header { position:sticky; top:0; z-index:50; background:#fff; border-bottom:1px solid var(--line); }
     .topbar { background:var(--accent); color:#fff; font-size:12px; padding:6px 5%; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
     .topbar a { color:#fff; text-decoration:none; }
     .nav { max-width:1220px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
 
-    .brand-logo { display:inline-flex; align-items:center; gap:9px; text-decoration:none; flex-shrink:0; }
+    .brand-logo { display:inline-flex; align-items:center; gap:9px; text-decoration:none; flex-shrink:0; animation:logoFade .35s ease-out; }
     .brand-text { display:flex; align-items:baseline; gap:4px; }
     .brand-text strong { font-size:20px; font-weight:900; letter-spacing:-.5px; color:var(--ink); }
     .brand-text strong span { color:var(--accent); }
     .brand-text small { font-size:11px; font-weight:800; padding:1px 6px; border-radius:4px; background:var(--badge); color:var(--accent); }
+    @keyframes logoFade {
+      from { opacity:0; transform:translateY(-4px); }
+      to { opacity:1; transform:translateY(0); }
+    }
 
     .search-wrap { flex:1; min-width:220px; display:flex; background:#f2f4f7; border-radius:10px; overflow:hidden; border:1px solid transparent; }
     .search-wrap:focus-within { border-color:var(--accent); background:#fff; }
@@ -103,13 +94,6 @@
   </style>
 </head>
 <body>
-  <div id="amSplash">
-    <div class="splash-box">
-      <div class="splash-title">AMSTOREBD</div>
-      <div class="splash-sub">Cash on Delivery • Bangladesh</div>
-    </div>
-  </div>
-
   <header>
     <div class="topbar">
       <span>সারা বাংলাদেশে Cash on Delivery (COD) সুবিধা</span>
@@ -211,21 +195,6 @@
   </footer>
 
   <script>
-    // Splash once per session
-    (function () {
-      const el = document.getElementById("amSplash");
-      if (sessionStorage.getItem("am_splash_seen")) {
-        el?.remove();
-      } else {
-        sessionStorage.setItem("am_splash_seen", "1");
-        setTimeout(() => {
-          if (!el) return;
-          el.style.opacity = "0";
-          setTimeout(() => el.remove(), 340);
-        }, 700);
-      }
-    })();
-
     let currentCat = "All";
     let productsCache = [];
     let activeProduct = null;
@@ -284,9 +253,10 @@
               <div class="card-body">
                 <h3 class="title">${safe(p.name)}</h3>
                 <div class="price-row">
-                  <span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
+                  <span class="price">৳${price}</span>
+                  ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
-                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
+                <div class="meta">${safe(p.category || "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
                 <button class="buy-btn" onclick="openOrder(${idx})">Order (COD)</button>
               </div>
             </article>
@@ -327,4 +297,83 @@
       if (vars.length) {
         varWrap.style.display = "block";
         varBox.innerHTML = vars.map((v, i) =>
-          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="pickVariant(this, '${safe(
+          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="pickVariant(this, '${safe(v)}')">${safe(v)}</button>`
+        ).join("");
+      } else {
+        varWrap.style.display = "none";
+        varBox.innerHTML = "";
+      }
+
+      document.getElementById("orderMsg").textContent = "";
+      updateTotal();
+      document.getElementById("orderModal").classList.add("open");
+    }
+
+    function setMainImg(el, url) {
+      document.getElementById("mMainImg").src = url;
+      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function pickVariant(el, v) {
+      selectedVariant = v;
+      document.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function updateTotal() {
+      if (!activeProduct) return;
+      const shipping = document.getElementById("cZone").value === "inside" ? 70 : 120;
+      const total = Number(activeProduct.price || 0) + shipping;
+      document.getElementById("mTotal").textContent = "৳" + total;
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("open");
+    }
+
+    async function submitOrder() {
+      const msg = document.getElementById("orderMsg");
+      const customer_name = document.getElementById("cName").value.trim();
+      const phone = document.getElementById("cPhone").value.trim();
+      const address = document.getElementById("cAddress").value.trim();
+      const zone = document.getElementById("cZone").value;
+      const shipping = zone === "inside" ? 70 : 120;
+      const total = Number(activeProduct.price || 0) + shipping;
+
+      if (!customer_name || !phone || !address) {
+        msg.textContent = "নাম, ফোন নম্বর ও ঠিকানা দিন।";
+        return;
+      }
+
+      try {
+        const r = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_id: activeProduct.id,
+            product_name: activeProduct.name,
+            variant: selectedVariant,
+            customer_name,
+            phone,
+            address,
+            delivery_zone: zone,
+            shipping,
+            total
+          })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "Order failed");
+        msg.textContent = `অর্ডার কনফার্ম হয়েছে! Order #${data.id ?? data.orderId ?? ""}`;
+        document.getElementById("cName").value = "";
+        document.getElementById("cPhone").value = "";
+        document.getElementById("cAddress").value = "";
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>
