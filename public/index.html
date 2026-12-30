@@ -33,9 +33,11 @@
     .search-wrap button { border:0; background:var(--accent); color:#fff; padding:0 18px; font-weight:700; cursor:pointer; }
 
     .nav-links { display:flex; align-items:center; gap:8px; font-size:14px; flex-wrap:wrap; }
-    .nav-links a, .nav-btn { color:var(--ink); text-decoration:none; font-weight:600; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; }
+    .nav-links a, .nav-btn { color:var(--ink); text-decoration:none; font-weight:600; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; display:inline-flex; align-items:center; gap:7px; }
     .nav-links a:hover, .nav-btn:hover { background:#f2f4f7; }
     .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .user-icon-btn { border:0; background:transparent; color:var(--ink); display:inline-flex; align-items:center; gap:7px; padding:6px 10px; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; }
+    .user-icon-btn:hover { background:#f2f4f7; }
 
     .cats { max-width:1220px; margin:14px auto 0; padding:0 16px; display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
     .cat-btn { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 14px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
@@ -91,6 +93,8 @@
     .tabs { display:flex; gap:8px; margin-bottom:14px; }
     .tab-btn { flex:1; padding:9px; border:1px solid var(--line); background:#f8fafc; border-radius:8px; font-weight:700; cursor:pointer; }
     .tab-btn.active { background:var(--ink); color:#fff; border-color:var(--ink); }
+    .otp-box { background:#f8fafc; border:1px dashed #94a3b8; border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+    .helper { font-size:12px; color:var(--muted); margin-top:4px; }
 
     footer { background:#fff; border-top:1px solid var(--line); padding:20px 16px; text-align:center; font-size:13px; color:var(--muted); }
     footer a { color:var(--ink); text-decoration:none; margin:0 8px; }
@@ -124,8 +128,13 @@
       </form>
 
       <nav class="nav-links">
-        <span id="userBadge" class="meta" style="display:none;font-weight:700;color:var(--ink);"></span>
-        <button id="authOpenBtn" class="nav-btn primary" type="button" onclick="openAuthModal('login')">Login / Register</button>
+        <button id="authIconBtn" class="user-icon-btn" type="button" onclick="openAuthModal('login')" aria-label="Login or Register">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21a8 8 0 0 0-16 0"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span id="authLabel">Login / Signup</span>
+        </button>
         <button id="logoutBtn" class="nav-btn" type="button" style="display:none;" onclick="logoutCustomer()">Logout</button>
         <a href="/admin.html">Admin</a>
       </nav>
@@ -227,28 +236,64 @@
     </div>
   </div>
 
-  <!-- Auth Modal -->
+  <!-- Auth Modal (Daraz-style Login + OTP Register) -->
   <div id="authModal" class="modal-bg" onclick="if(event.target===this) closeAuthModal()">
     <div class="modal" style="max-width:420px;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h2 style="margin:0;font-size:19px;">Customer Account</h2>
         <button type="button" onclick="closeAuthModal()" style="border:0;background:#eef2f6;padding:6px 10px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
       </div>
-      <p class="meta" style="margin:0 0 12px;">অর্ডার কনফার্ম করার জন্য Login বা Register করুন।</p>
       <div class="tabs">
         <button id="tabLogin" type="button" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
         <button id="tabRegister" type="button" class="tab-btn" onclick="switchAuthTab('register')">Register</button>
       </div>
 
-      <form id="authForm" onsubmit="submitAuth(event)">
-        <div id="regFields" style="display:none;">
-          <div class="field"><label>Full Name</label><input id="authName" placeholder="আপনার নাম"></div>
-          <div class="field"><label>Email (optional)</label><input id="authEmail" type="email" placeholder="you@example.com"></div>
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="submitLogin(event)">
+        <div class="field">
+          <label>Email or Mobile Number</label>
+          <input id="loginIdentifier" required placeholder="01XXXXXXXXX বা you@example.com">
         </div>
-        <div class="field"><label>Phone Number</label><input id="authPhone" required placeholder="01XXXXXXXXX"></div>
-        <div class="field"><label>Password (min 6 chars)</label><input id="authPassword" type="password" required placeholder="••••••"></div>
-        <button id="authSubmitBtn" type="submit" class="buy-btn">Login</button>
+        <div class="field">
+          <label>Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••">
+        </div>
+        <button type="submit" class="buy-btn">Login</button>
       </form>
+
+      <!-- Register Form with OTP -->
+      <form id="registerForm" style="display:none;" onsubmit="submitRegisterVerify(event)">
+        <div class="field">
+          <label>Full Name</label>
+          <input id="regName" required placeholder="আপনার নাম">
+        </div>
+        <div class="field">
+          <label>Mobile Number</label>
+          <input id="regPhone" placeholder="01XXXXXXXXX">
+        </div>
+        <div class="field">
+          <label>Email Address</label>
+          <input id="regEmail" type="email" placeholder="you@example.com">
+          <div class="helper">Mobile বা Email—অন্তত একটি দিন (যেখানে verification code যাবে)।</div>
+        </div>
+        <div class="field">
+          <label>Password (min 6 chars)</label>
+          <input id="regPassword" type="password" required minlength="6" placeholder="••••••">
+        </div>
+
+        <button id="sendOtpBtn" type="button" class="nav-btn primary" style="width:100%;justify-content:center;margin-bottom:10px;" onclick="sendRegisterOtp()">
+          Send Verification Code
+        </button>
+
+        <div id="otpStep" class="otp-box" style="display:none;">
+          <div class="field" style="margin-bottom:6px;">
+            <label>Verification Code (OTP)</label>
+            <input id="regOtp" maxlength="6" placeholder="6-digit code">
+          </div>
+          <button id="verifyRegBtn" type="submit" class="buy-btn">Verify &amp; Create Account</button>
+        </div>
+      </form>
+
       <div id="authMsg" class="msg"></div>
     </div>
   </div>
@@ -266,8 +311,8 @@
     let activeProduct = null;
     let selectedVariant = "";
     let currentUser = null;
-    let authMode = "login";
     let pendingOrderAfterAuth = false;
+    let otpTarget = "";
 
     const fallbackImg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23f2f4f7'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23667085' font-family='sans-serif' font-size='20'%3EAMSTOREBD%3C/text%3E%3C/svg%3E";
 
@@ -293,17 +338,13 @@
     }
 
     function renderAuthNav() {
-      const badge = document.getElementById("userBadge");
-      const openBtn = document.getElementById("authOpenBtn");
+      const label = document.getElementById("authLabel");
       const logoutBtn = document.getElementById("logoutBtn");
       if (currentUser) {
-        badge.textContent = `Hi, ${currentUser.name}`;
-        badge.style.display = "inline-block";
-        openBtn.style.display = "none";
+        label.textContent = currentUser.name;
         logoutBtn.style.display = "inline-block";
       } else {
-        badge.style.display = "none";
-        openBtn.style.display = "inline-block";
+        label.textContent = "Login / Signup";
         logoutBtn.style.display = "none";
       }
     }
@@ -320,88 +361,62 @@
     }
 
     function switchAuthTab(mode) {
-      authMode = mode;
       const isReg = mode === "register";
       document.getElementById("tabLogin").classList.toggle("active", !isReg);
       document.getElementById("tabRegister").classList.toggle("active", isReg);
-      document.getElementById("regFields").style.display = isReg ? "block" : "none";
-      document.getElementById("authSubmitBtn").textContent = isReg ? "Create Account & Continue" : "Login & Continue";
+      document.getElementById("loginForm").style.display = isReg ? "none" : "block";
+      document.getElementById("registerForm").style.display = isReg ? "block" : "none";
+      document.getElementById("authMsg").textContent = "";
     }
 
-    async function submitAuth(e) {
+    async function submitLogin(e) {
       e.preventDefault();
       const msg = document.getElementById("authMsg");
       msg.textContent = "";
-      const phone = document.getElementById("authPhone").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const name = document.getElementById("authName").value.trim();
-      const email = document.getElementById("authEmail").value.trim();
-
-      const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
-      const payload = authMode === "register" ? { name, phone, email, password } : { phone, password };
+      const identifier = document.getElementById("loginIdentifier").value.trim();
+      const password = document.getElementById("loginPassword").value;
 
       try {
-        const r = await fetch(endpoint, {
+        const r = await fetch("/api/auth/login", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ identifier, phone: identifier, email: identifier, password })
         });
         const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || "Authentication failed");
-        currentUser = data.user;
-        renderAuthNav();
-        const shouldSubmit = pendingOrderAfterAuth;
-        closeAuthModal();
-        if (currentUser) {
-          document.getElementById("cName").value = currentUser.name || "";
-          document.getElementById("cPhone").value = currentUser.phone || "";
-        }
-        if (shouldSubmit && activeProduct) {
-          await submitOrder();
-        }
+        if (!r.ok) throw new Error(data.error || "Login failed");
+        await finishAuthSuccess(data.user);
       } catch (err) {
         msg.textContent = err.message;
       }
     }
 
-    async function logoutCustomer() {
-      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-      currentUser = null;
-      renderAuthNav();
-    }
+    async function sendRegisterOtp() {
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "";
+      const name = document.getElementById("regName").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
 
-    document.querySelectorAll(".cat-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentCat = btn.dataset.cat;
-        loadProducts();
-      });
-    });
+      if (!name || (!phone && !email) || password.length < 6) {
+        msg.textContent = "Name, Mobile/Email এবং অন্তত ৬ অক্ষরের password দিন।";
+        return;
+      }
 
-    async function loadProducts() {
-      const q = document.getElementById("q").value.trim();
-      const params = new URLSearchParams();
-      if (currentCat && currentCat !== "All") params.set("category", currentCat);
-      if (q) params.set("q", q);
-
-      const statusEl = document.getElementById("statusText");
-      const grid = document.getElementById("grid");
-      statusEl.textContent = "Loading products...";
-
+      otpTarget = email || phone;
       try {
-        const res = await fetch("/api/products?" + params.toString());
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : (data.products || []);
-        productsCache = list;
-
-        if (!list.length) {
-          statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।";
-          grid.innerHTML = "";
-          return;
-        }
-        statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
+        const r = await fetch("/api/auth/request-otp", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone, email, password })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "OTP পাঠাতে সমস্যা হয়েছে।");
+        document.getElementById("otpStep").style.display = "block";
+        msg.textContent = data.dev_otp
+          ? `${data.message} (Test OTP: ${data.dev_otp})` : (data.message \vert{}\vert{} "Verification code পাঠানো হয়েছে।"); } catch (err) { msg.textContent = err.message; } }  async function submitRegisterVerify(e) { e.preventDefault(); const msg = document.getElementById("authMsg"); msg.textContent = ""; const code = document.getElementById("regOtp").value.trim(); const phone = document.getElementById("regPhone").value.trim(); const email = document.getElementById("regEmail").value.trim().toLowerCase(); const target = otpTarget \vert{}\vert{} email \vert{}\vert{} phone;  if (!code) { msg.textContent = "Verification code দিন।"; return; }  try { const r = await fetch("/api/auth/register", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, phone, email, code }) }); const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error \vert{}\vert{} "Verification failed"); await finishAuthSuccess(data.user); } catch (err) { msg.textContent = err.message; } }  async function finishAuthSuccess(user) { currentUser = user; renderAuthNav(); const shouldSubmit = pendingOrderAfterAuth; closeAuthModal(); if (currentUser) { if (currentUser.name) document.getElementById("cName").value = currentUser.name; if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone; } if (shouldSubmit && activeProduct) { await submitOrder(); } }  async function logoutCustomer() { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}); currentUser = null; renderAuthNav(); }  document.querySelectorAll(".cat-btn").forEach(btn => { btn.addEventListener("click", () => { document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentCat = btn.dataset.cat; loadProducts(); }); });  async function loadProducts() { const q = document.getElementById("q").value.trim(); const params = new URLSearchParams(); if (currentCat && currentCat !== "All") params.set("category", currentCat); if (q) params.set("q", q);  const statusEl = document.getElementById("statusText"); const grid = document.getElementById("grid"); statusEl.textContent = "Loading products...";  try { const res = await fetch("/api/products?" + params.toString()); const data = await res.json(); const list = Array.isArray(data) ? data : (data.products \vert{}\vert{} []); productsCache = list;  if (!list.length) { statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।"; grid.innerHTML = ""; return; } statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
 
         grid.innerHTML = list.map((p, idx) => {
           const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
@@ -418,194 +433,6 @@
               <div class="card-body">
                 <h3 class="title">${safe(p.name)}</h3>
                 <div class="price-row">
-                  <span class="price">৳${price}</span>
-                  ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
+                  <span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
-                <div class="meta">${safe(p.category || "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
-                <button class="buy-btn" type="button" onclick="openOrder(${idx})">Order Now</button>
-              </div>
-            </article>
-          `;
-        }).join("");
-      } catch {
-        statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে।";
-      }
-    }
-
-    function openOrder(idx) {
-      const p = productsCache[idx];
-      if (!p) return;
-      activeProduct = p;
-
-      const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
-      const vars = Array.isArray(p.variants) ? p.variants : [];
-      selectedVariant = vars[0] || "";
-
-      document.getElementById("mTitle").textContent = p.name;
-      document.getElementById("mPrice").textContent = "৳" + Number(p.price || 0);
-      const oldEl = document.getElementById("mOldPrice");
-      const cmp = Number(p.compare_price || 0);
-      oldEl.textContent = cmp > Number(p.price || 0) ? "৳" + cmp : "";
-      document.getElementById("mDesc").textContent = p.description || "";
-
-      const mainImg = document.getElementById("mMainImg");
-      mainImg.src = imgs[0];
-      mainImg.onerror = () => { mainImg.src = fallbackImg; };
-
-      const gal = document.getElementById("mGallery");
-      gal.innerHTML = imgs.map((u, i) =>
-        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""}" onclick="setMainImg(this, '${safe(u)}')" onerror="this.src='${fallbackImg}'">`
-      ).join("");
-
-      const varWrap = document.getElementById("mVarWrap");
-      const varBox = document.getElementById("mVariants");
-      if (vars.length) {
-        varWrap.style.display = "block";
-        varBox.innerHTML = vars.map((v, i) =>
-          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="pickVariant(this, '${safe(v)}')">${safe(v)}</button>`
-        ).join("");
-      } else {
-        varWrap.style.display = "none";
-        varBox.innerHTML = "";
-      }
-
-      if (currentUser) {
-        if (!document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name || "";
-        if (!document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone || "";
-      }
-
-      document.getElementById("orderMsg").textContent = "";
-      togglePaymentBox();
-      updateTotal();
-      document.getElementById("orderModal").classList.add("open");
-    }
-
-    function setMainImg(el, url) {
-      document.getElementById("mMainImg").src = url;
-      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
-      el.classList.add("active");
-    }
-
-    function pickVariant(el, v) {
-      selectedVariant = v;
-      document.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active"));
-      el.classList.add("active");
-    }
-
-    function togglePaymentBox() {
-      const method = document.getElementById("cPayment").value;
-      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
-      updateTotal();
-    }
-
-    function updateTotal() {
-      if (!activeProduct) return;
-      const subtotal = Number(activeProduct.price || 0);
-      const shipping = document.getElementById("cZone").value === "inside" ? 70 : 120;
-      const total = subtotal + shipping;
-      const method = document.getElementById("cPayment").value;
-      const advance = method === "bkash_advance" ? shipping : 0;
-      const codDue = Math.max(0, total - advance);
-
-      document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
-      document.getElementById("sumShipping").textContent = "৳" + shipping;
-      document.getElementById("sumAdvance").textContent = "৳" + advance;
-      document.getElementById("sumCod").textContent = "৳" + codDue;
-      document.getElementById("bkashDueText").textContent = "৳" + shipping;
-      document.getElementById("mTotal").textContent = "৳" + total;
-    }
-
-    function closeModal() {
-      document.getElementById("orderModal").classList.remove("open");
-    }
-
-    async function startBkashRedirect() {
-      const msg = document.getElementById("orderMsg");
-      await checkAuth();
-      if (!currentUser) {
-        pendingOrderAfterAuth = false;
-        openAuthModal("login");
-        return;
-      }
-      const zone = document.getElementById("cZone").value;
-      try {
-        const r = await fetch("/api/checkout/bkash/start", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delivery_zone: zone })
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || "bKash start failed");
-        window.open(data.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
-        msg.textContent = `01729562141-এ ৳${data.advance_amount} পাঠিয়ে TrxID বসিয়ে Confirm Order দিন।`;
-      } catch (e) {
-        msg.textContent = e.message;
-      }
-    }
-
-    async function submitOrder() {
-      const msg = document.getElementById("orderMsg");
-      msg.textContent = "";
-      await checkAuth();
-      if (!currentUser) {
-        pendingOrderAfterAuth = true;
-        openAuthModal("login");
-        return;
-      }
-
-      const customer_name = document.getElementById("cName").value.trim();
-      const phone = document.getElementById("cPhone").value.trim();
-      const address = document.getElementById("cAddress").value.trim();
-      const zone = document.getElementById("cZone").value;
-      const payment_method = document.getElementById("cPayment").value;
-      const bkash_sender = document.getElementById("bkashSender").value.trim();
-      const bkash_trx_id = document.getElementById("bkashTrxId").value.trim();
-
-      if (!customer_name || !phone || !address) {
-        msg.textContent = "নাম, ফোন নম্বর ও ঠিকানা দিন।";
-        return;
-      }
-      if (payment_method === "bkash_advance" && !bkash_trx_id) {
-        msg.textContent = "bKash ডেলিভারি চার্জের TrxID দিন।";
-        return;
-      }
-
-      try {
-        const r = await fetch("/api/orders", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            product_id: activeProduct.id,
-            product_name: activeProduct.name,
-            variant: selectedVariant,
-            customer_name,
-            phone,
-            address,
-            delivery_zone: zone,
-            payment_method,
-            bkash_sender,
-            bkash_trx_id
-          })
-        });
-        const data = await r.json().catch(() => ({}));
-        if (r.status === 401) {
-          pendingOrderAfterAuth = true;
-          openAuthModal("login");
-          return;
-        }
-        if (!r.ok) throw new Error(data.error || "Order failed");
-        msg.textContent = `অর্ডার কনফার্ম হয়েছে! Order #${data.id ?? data.orderId ?? ""}`;
-        document.getElementById("cAddress").value = "";
-        document.getElementById("bkashTrxId").value = "";
-      } catch (e) {
-        msg.textContent = e.message;
-      }
-    }
-
-    checkAuth();
-    loadProducts();
-  </script>
-</body>
-</html>
+                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • Stock: ${safe(p.
