@@ -16,6 +16,7 @@
     .wrap { max-width:1060px; margin:24px auto; padding:0 16px; }
     .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px; }
     h2 { margin:0 0 8px; font-size:20px; }
+    h3 { margin:16px 0 8px; font-size:16px; }
     .muted { color:var(--muted); font-size:14px; margin:0 0 14px; }
     .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
     @media (max-width:720px){ .grid { grid-template-columns:1fr; } }
@@ -29,12 +30,13 @@
     button.secondary { background:#eef2f6; color:var(--ink); }
     button.warn { background:#fef3c7; color:#92400e; }
     button.ok { background:#dcfce7; color:#166534; }
+    button.danger { background:#fee4e2; color:#b42318; }
     .row-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:12px; }
     .preview { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
     .preview-item { position:relative; width:76px; height:76px; }
     .preview-item img { width:100%; height:100%; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f8fafc; }
     .preview-item button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; padding:0; border-radius:999px; font-size:12px; line-height:20px; text-align:center; background:#101828; color:#fff; }
-    .order-card, .prod-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; background:#fcfcfd; }
+    .order-card, .prod-card, .grp-card { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:10px; background:#fcfcfd; }
     .prod-row { display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
     .prod-meta { display:flex; gap:12px; align-items:center; }
     .prod-meta img { width:56px; height:56px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#f1f5f9; }
@@ -42,6 +44,11 @@
     .badge.active { background:#ecfdf3; color:var(--ok); }
     .badge.sold_out { background:#fef3f2; color:#b42318; }
     .badge.archived { background:#f2f4f7; color:var(--off); }
+    .grp-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px; margin-top:8px; }
+    .grp-item { display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 10px; }
+    .grp-name { font-size:13px; font-weight:600; word-break:break-word; }
+    .grp-actions { display:flex; gap:5px; flex-shrink:0; }
+    .grp-actions button { padding:5px 8px; font-size:12px; }
     .msg { margin-top:10px; font-size:14px; font-weight:600; }
 
     .modal-bg { position:fixed; inset:0; background:rgba(16,24,40,.58); display:none; align-items:center; justify-content:center; padding:16px; z-index:200; }
@@ -55,6 +62,7 @@
   <div class="top">
     <div class="brand">AMSTOREBD <span>ADMIN</span></div>
     <div style="display:flex;gap:10px;align-items:center;">
+      <span id="adminStatusBadge" class="badge active" style="display:none;margin-left:0;">Admin Active</span>
       <a href="/" style="color:#fff;text-decoration:none;font-size:14px;font-weight:600;">Homepage</a>
       <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
     </div>
@@ -73,6 +81,34 @@
     </section>
 
     <div id="dashboard" style="display:none;">
+      <section class="box">
+        <h2>Category Groups Manager</h2>
+        <p class="muted">জেন্টস উইন্টার ও লেডিস উইন্টার-এর যেকোনো গ্রুপ Add, Rename (Change) বা Delete করো। পরিবর্তন সাথে সাথে Homepage ও Product Dropdown-এ আপডেট হবে।</p>
+        <div class="grid">
+          <div>
+            <label>Section</label>
+            <select id="newGroupSection">
+              <option value="mens_winter">জেন্টস উইন্টার (mens_winter)</option>
+              <option value="womens_winter">লেডিস উইন্টার (womens_winter)</option>
+            </select>
+          </div>
+          <div>
+            <label>New Group Name</label>
+            <input id="newGroupName" placeholder="যেমন: উইন্টার ক্যাপ বা ব্লেজার">
+          </div>
+        </div>
+        <div class="row-actions">
+          <button id="addGroupBtn" class="primary" onclick="addGroup()">+ Add Group</button>
+          <span id="groupMsg" class="msg"></span>
+        </div>
+
+        <h3>জেন্টস উইন্টার (mens_winter)</h3>
+        <div id="mensGroupsList" class="grp-list"></div>
+
+        <h3>লেডিস উইন্টার (womens_winter)</h3>
+        <div id="womensGroupsList" class="grp-list"></div>
+      </section>
+
       <section class="box">
         <h2>Orders</h2>
         <p class="muted">ShopBase BD-তে ম্যানুয়ালি সাবমিট করার জন্য নতুন অর্ডারগুলো CSV হিসেবে export করো।</p>
@@ -201,23 +237,23 @@
   </div>
 
   <script>
-    const GENTS_WINTER = [
-      ["Solid Hoodie","সলিড হুডি"],["Contrast Hoodie","কনট্রাস্ট হুডি"],["Padding Jacket","প্যাডিং জ্যাকেট"],
-      ["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Vest Jacket","ভেস্ট জ্যাকেট"],["Gents Sweatshirt","জেন্টস সুইটশার্ট"],
-      ["Gents Sweater","জেন্টস সুয়েটার"],["Full Sleeve T-Shirt","ফুল স্লিভ টিশার্ট"],["Denim Shirt","ডেনিম শার্ট"],
-      ["Denim Jacket","ডেনিম জ্যাকেট"],["Gents Shacket","জেন্টস শ্যাকেট"],["Hoodie Set","হুডি সেট"],
-      ["Full Sleeve Set","ফুল স্লিভ সেট"],["Denim Pant","ডেনিম প্যান্ট"],["Joggers","জগার্স"],["Pant+Trouser","প্যান্ট+ট্রাউজার"]
-    ];
-    const LADIES_WINTER = [
-      ["Ladies Hoodie","লেডিস হুডি"],["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Ladies Jacket","লেডিস জ্যাকেট"],
-      ["Denim Jacket","ডেনিম জ্যাকেট"],["Ladies Overcoat","লেডিস ওভারকোট"],["Ladies Sweater","লেডিস সুয়েটার"],
-      ["Sweatshirt","সুয়েটশার্ট"],["Ladies Shawl","লেডিস শাল"]
-    ];
+    const FALLBACK_GROUPS = {
+      mens_winter: [
+        "সলিড হুডি","কনট্রাস্ট হুডি","প্যাডিং জ্যাকেট","ভার্সিটি জ্যাকেট","ভেস্ট জ্যাকেট",
+        "জেন্টস সুইটশার্ট","জেন্টস সুয়েটার","ফুল স্লিভ টিশার্ট","ডেনিম শার্ট","ডেনিম জ্যাকেট",
+        "জেন্টস শ্যাকেট","হুডি সেট","ফুল স্লিভ সেট","ডেনিম প্যান্ট","জগার্স","প্যান্ট+ট্রাউজার"
+      ],
+      womens_winter: [
+        "লেডিস হুডি","ভার্সিটি জ্যাকেট","লেডিস জ্যাকেট","ডেনিম জ্যাকেট",
+        "লেডিস ওভারকোট","লেডিস সুয়েটার","সুয়েটশার্ট","লেডিস শাল"
+      ]
+    };
 
     const ordersEl = document.getElementById("orders");
     const loginBox = document.getElementById("loginBox");
     const dashboard = document.getElementById("dashboard");
     const logoutBtn = document.getElementById("logoutBtn");
+    const adminStatusBadge = document.getElementById("adminStatusBadge");
     const loginBtn = document.getElementById("loginBtn");
     const saveProdBtn = document.getElementById("saveProdBtn");
     const loginMsg = document.getElementById("loginMsg");
@@ -240,6 +276,13 @@
     const sizesInput = document.getElementById("sizes");
     const coloursInput = document.getElementById("colours");
     const description = document.getElementById("description");
+
+    const newGroupSection = document.getElementById("newGroupSection");
+    const newGroupName = document.getElementById("newGroupName");
+    const addGroupBtn = document.getElementById("addGroupBtn");
+    const groupMsg = document.getElementById("groupMsg");
+    const mensGroupsList = document.getElementById("mensGroupsList");
+    const womensGroupsList = document.getElementById("womensGroupsList");
 
     const editModal = document.getElementById("editModal");
     const editModalTitle = document.getElementById("editModalTitle");
@@ -266,22 +309,115 @@
     let uploadedImages = [];
     let editUploadedImages = [];
     let productsCache = [];
+    let groupsCache = [];
     let editingProductId = null;
 
     function safe(s) {
       return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
-    function populateSubcatSelect(selectEl) {
-      const makeOpts = (arr) => arr.map(([key, bn]) => `<option value="${safe(key)}">${safe(bn)} (${safe(key)})</option>`).join("");
-      selectEl.innerHTML = `
+    function populateSubcatSelects(groups) {
+      const mens = groups.filter(g => g.section_key === "mens_winter").map(g => g.name);
+      const womens = groups.filter(g => g.section_key === "womens_winter").map(g => g.name);
+      const mList = mens.length ? mens : FALLBACK_GROUPS.mens_winter;
+      const wList = womens.length ? womens : FALLBACK_GROUPS.womens_winter;
+
+      const makeOpts = (arr) => arr.map(name => `<option value="${safe(name)}">${safe(name)}</option>`).join("");
+      const html = `
         <option value="">— None / Auto —</option>
-        <optgroup label="জেন্টস উইন্টার">${makeOpts(GENTS_WINTER)}</optgroup>
-        <optgroup label="লেডিস উইন্টার">${makeOpts(LADIES_WINTER)}</optgroup>
+        <optgroup label="জেন্টস উইন্টার">${makeOpts(mList)}</optgroup>
+        <optgroup label="লেডিস উইন্টার">${makeOpts(wList)}</optgroup>
       `;
+
+      const prevAdd = subCategory.value;
+      const prevEdit = epSubCategory.value;
+      subCategory.innerHTML = html;
+      epSubCategory.innerHTML = html;
+      if (prevAdd) subCategory.value = prevAdd;
+      if (prevEdit) epSubCategory.value = prevEdit;
     }
-    populateSubcatSelect(subCategory);
-    populateSubcatSelect(epSubCategory);
+
+    function renderGroupCards(targetEl, list) {
+      if (!list.length) {
+        targetEl.innerHTML = `<div class="muted" style="margin:0;">কোনো গ্রুপ নেই।</div>`;
+        return;
+      }
+      targetEl.innerHTML = list.map(g => `
+        <div class="grp-item">
+          <div class="grp-name">${safe(g.name)}</div>
+          <div class="grp-actions">
+            <button type="button" class="secondary" onclick="renameGroup(${g.id})">Rename</button>
+            <button type="button" class="danger" onclick="deleteGroup(${g.id})">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function loadGroups() {
+      const data = await api("/api/groups").catch(() => ({ groups: [] }));
+      groupsCache = Array.isArray(data.groups) ? data.groups : [];
+      renderGroupCards(mensGroupsList, groupsCache.filter(g => g.section_key === "mens_winter"));
+      renderGroupCards(womensGroupsList, groupsCache.filter(g => g.section_key === "womens_winter"));
+      populateSubcatSelects(groupsCache);
+    }
+
+    async function addGroup() {
+      groupMsg.textContent = "";
+      const section_key = newGroupSection.value;
+      const name = newGroupName.value.trim();
+      if (!name) {
+        groupMsg.textContent = "গ্রুপের নাম দাও।";
+        return;
+      }
+      addGroupBtn.disabled = true;
+      try {
+        await api("/api/admin/groups", {
+          method: "POST",
+          body: JSON.stringify({ section_key, name })
+        });
+        newGroupName.value = "";
+        groupMsg.textContent = "Group added!";
+        await loadGroups();
+      } catch (e) {
+        groupMsg.textContent = e.message;
+      } finally {
+        addGroupBtn.disabled = false;
+      }
+    }
+
+    async function renameGroup(id) {
+      const grp = groupsCache.find(g => Number(g.id) === Number(id));
+      if (!grp) return;
+      const nextName = prompt("নতুন গ্রুপের নাম লেখো:", grp.name);
+      if (nextName === null) return;
+      const trimmed = nextName.trim();
+      if (!trimmed) return;
+      groupMsg.textContent = "";
+      try {
+        await api("/api/admin/groups/" + id, {
+          method: "PATCH",
+          body: JSON.stringify({ name: trimmed })
+        });
+        groupMsg.textContent = "Group renamed!";
+        await loadGroups();
+      } catch (e) {
+        groupMsg.textContent = e.message;
+      }
+    }
+
+    async function deleteGroup(id) {
+      const grp = groupsCache.find(g => Number(g.id) === Number(id));
+      if (!grp) return;
+      if (!confirm(`"${grp.name}" গ্রুপটি ডিলিট করবে?`)) return;
+      groupMsg.textContent = "";
+      try {
+        await api("/api/admin/groups/" + id, { method: "DELETE" });
+        groupMsg.textContent = "Group deleted!";
+        await loadGroups();
+      } catch (e) {
+        groupMsg.textContent = e.message;
+      }
+    }
 
     async function api(url, opts = {}) {
       const r = await fetch(url, {
@@ -535,11 +671,20 @@
       }
     }
 
+    async function logout() {
+      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
+      dashboard.style.display = "none";
+      logoutBtn.style.display = "none";
+      adminStatusBadge.style.display = "none";
+      loginBox.style.display = "block";
+    }
+
     async function show() {
       loginBox.style.display = "none";
       dashboard.style.display = "block";
       logoutBtn.style.display = "inline-block";
-      await Promise.all([orders(), products()]);
+      adminStatusBadge.style.display = "inline-block";
+      await Promise.all([loadGroups(), orders(), products()]);
     }
 
     function exportSupplierCsv() {
@@ -667,12 +812,18 @@
       }
     }
 
-    async function logout() {
-      await api("/api/admin/logout", { method: "POST" }).catch(() => {});
-      location.reload();
+    async function initAdmin() {
+      try {
+        const s = await api("/api/admin/session");
+        if (s.authenticated) {
+          await show();
+        }
+      } catch {
+        loginBox.style.display = "block";
+      }
     }
 
-    api("/api/admin/orders").then(show).catch(() => {});
+    initAdmin();
   </script>
 </body>
 </html>
