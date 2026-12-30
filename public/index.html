@@ -403,7 +403,8 @@
         if (!el) return;
         el.innerHTML = items.map(label => {
           const key = label.toLowerCase().replace(/^ladies\s+/i, "");
-          const match = allCatalog.find(p => `${p.name}${p.category} ${p.description}`.toLowerCase().includes(key)); const cnt = allCatalog.filter(p => `${p.name} ${p.category}${p.description}`.toLowerCase().includes(key)).length;
+          const match = allCatalog.find(p => `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(key));
+          const cnt = allCatalog.filter(p => `${p.name} ${p.category} ${p.description}`.toLowerCase().includes(key)).length;
           const thumb = (match && Array.isArray(match.images) && match.images[0]) || fallbackImg;
           const isAct = activeSubcat === label;
           return `
@@ -535,7 +536,7 @@
             <img src="${safe(img)}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
             <div class="suggest-meta">
               <div class="suggest-title">${safe(p.name)}<span class="suggest-tag ${item.tag === "Related" ? "rel" : ""}">${item.tag}</span></div>
-              <div class="suggest-sub">${safe(p.category \vert{}\vert{} "Store")}${sold ? " • Sold Out" : ""}</div>
+              <div class="suggest-sub">${safe(p.category || "Store")}${sold ? " • Sold Out" : ""}</div>
             </div>
             <div class="suggest-price">৳${Number(p.price || 0)}</div>
           </div>
@@ -658,7 +659,100 @@
         if (!r.ok) throw new Error(data.error || "OTP পাঠাতে সমস্যা হয়েছে।");
         document.getElementById("otpStep").style.display = "block";
         msg.textContent = data.dev_otp
-          ? `${data.message} (Test OTP: ${data.dev_otp})` : (data.message \vert{}\vert{} "Verification code পাঠানো হয়েছে।"); } catch (err) { msg.textContent = err.message; } }  async function submitRegisterVerify(e) { e.preventDefault(); const msg = document.getElementById("authMsg"); msg.textContent = ""; const code = document.getElementById("regOtp").value.trim(); const phone = document.getElementById("regPhone").value.trim(); const email = document.getElementById("regEmail").value.trim().toLowerCase(); const target = otpTarget \vert{}\vert{} email \vert{}\vert{} phone;  if (!code) { msg.textContent = "Verification code দিন।"; return; }  try { const r = await fetch("/api/auth/register", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, phone, email, code }) }); const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error \vert{}\vert{} "Verification failed"); await finishAuthSuccess(data.user); } catch (err) { msg.textContent = err.message; } }  async function finishAuthSuccess(user) { currentUser = user; renderAuthNav(); const shouldSubmit = pendingOrderAfterAuth; closeAuthModal(); if (currentUser) { if (currentUser.name) document.getElementById("cName").value = currentUser.name; if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone; } if (shouldSubmit && activeProduct) { await submitOrder(); } }  async function logoutCustomer() { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}); currentUser = null; renderAuthNav(); }  document.querySelectorAll(".cat-btn").forEach(btn => { btn.addEventListener("click", () => { document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentCat = btn.dataset.cat; activeSubcat = ""; renderSubcats(); hideSuggest(); loadProducts(); }); });  async function loadProducts() { const q = document.getElementById("q").value.trim(); const params = new URLSearchParams(); if (currentCat && currentCat !== "All") params.set("category", currentCat); if (q) params.set("q", q);  const statusEl = document.getElementById("statusText"); const grid = document.getElementById("grid"); statusEl.textContent = "Loading products...";  try { const res = await fetch("/api/products?" + params.toString()); const data = await res.json(); const list = Array.isArray(data) ? data : (data.products \vert{}\vert{} []); productsCache = list; if (!q && (!currentCat \vert{}\vert{} currentCat === "All")) { allCatalog = list.slice(); renderSubcats(); }  if (!list.length) { statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।"; grid.innerHTML = ""; return; } statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
+          ? `${data.message} (Test OTP: ${data.dev_otp})`
+          : (data.message || "Verification code পাঠানো হয়েছে।");
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function submitRegisterVerify(e) {
+      e.preventDefault();
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "";
+      const code = document.getElementById("regOtp").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
+      const target = otpTarget || email || phone;
+
+      if (!code) {
+        msg.textContent = "Verification code দিন।";
+        return;
+      }
+
+      try {
+        const r = await fetch("/api/auth/register", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target, phone, email, code })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "Verification failed");
+        await finishAuthSuccess(data.user);
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function finishAuthSuccess(user) {
+      currentUser = user;
+      renderAuthNav();
+      const shouldSubmit = pendingOrderAfterAuth;
+      closeAuthModal();
+      if (currentUser) {
+        if (currentUser.name) document.getElementById("cName").value = currentUser.name;
+        if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
+      }
+      if (shouldSubmit && activeProduct) {
+        await submitOrder();
+      }
+    }
+
+    async function logoutCustomer() {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      currentUser = null;
+      renderAuthNav();
+    }
+
+    document.querySelectorAll(".cat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCat = btn.dataset.cat;
+        activeSubcat = "";
+        renderSubcats();
+        hideSuggest();
+        loadProducts();
+      });
+    });
+
+    async function loadProducts() {
+      const q = document.getElementById("q").value.trim();
+      const params = new URLSearchParams();
+      if (currentCat && currentCat !== "All") params.set("category", currentCat);
+      if (q) params.set("q", q);
+
+      const statusEl = document.getElementById("statusText");
+      const grid = document.getElementById("grid");
+      statusEl.textContent = "Loading products...";
+
+      try {
+        const res = await fetch("/api/products?" + params.toString());
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.products || []);
+        productsCache = list;
+        if (!q && (!currentCat || currentCat === "All")) {
+          allCatalog = list.slice();
+          renderSubcats();
+        }
+
+        if (!list.length) {
+          statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।";
+          grid.innerHTML = "";
+          return;
+        }
+        statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
 
         grid.innerHTML = list.map((p, idx) => {
           const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
@@ -670,7 +764,7 @@
 
           const adminBar = isAdminLoggedIn ? `
             <div class="admin-actions">
-              <button type="button" class="admin-btn" onclick="quickEditProduct(${p.id}, ${price},${stockNum})">Edit</button>
+              <button type="button" class="admin-btn" onclick="quickEditProduct(${p.id}, ${price}, ${stockNum})">Edit</button>
               <button type="button" class="admin-btn sell" onclick="adminPatchProduct(${p.id}, { stock: 0 })">Sell Off</button>
               <button type="button" class="admin-btn restock" onclick="adminPatchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
             </div>
@@ -686,9 +780,10 @@
               <div class="card-body">
                 <h3 class="title">${safe(p.name)}</h3>
                 <div class="price-row">
-                  <span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
+                  <span class="price">৳${price}</span>
+                  ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
-                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • ${isSoldOut ? "Sold Out" : `Stock: ${stockNum}`}</div>
+                <div class="meta">${safe(p.category || "Store")} • ${isSoldOut ? "Sold Out" : `Stock: ${stockNum}`}</div>
                 <button class="buy-btn" type="button" ${isSoldOut ? "disabled" : ""} onclick="openOrder(${idx})">
                   ${isSoldOut ? "Sold Out" : "Order Now"}
                 </button>
@@ -753,4 +848,228 @@
 
       const gal = document.getElementById("mGallery");
       gal.innerHTML = imgs.map((u, i) =>
-        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""
+        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""}" onclick="selectGalleryImg(this, '${safe(u)}')">`
+      ).join("");
+
+      const sizeWrap = document.getElementById("mSizeWrap");
+      const sizesEl = document.getElementById("mSizes");
+      if (sizes.length) {
+        sizeWrap.style.display = "block";
+        sizesEl.innerHTML = sizes.map((s, i) =>
+          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVariant('size', '${safe(s)}', this)">${safe(s)}</button>`
+        ).join("");
+      } else {
+        sizeWrap.style.display = "none";
+        sizesEl.innerHTML = "";
+      }
+
+      const colorWrap = document.getElementById("mColorWrap");
+      const colorsEl = document.getElementById("mColors");
+      if (colors.length) {
+        colorWrap.style.display = "block";
+        colorsEl.innerHTML = colors.map((c, i) =>
+          `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVariant('color', '${safe(c)}', this)">${safe(c)}</button>`
+        ).join("");
+      } else {
+        colorWrap.style.display = "none";
+        colorsEl.innerHTML = "";
+      }
+
+      if (currentUser) {
+        if (currentUser.name) document.getElementById("cName").value = currentUser.name;
+        if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
+      }
+
+      document.getElementById("orderMsg").textContent = "";
+      togglePaymentBox();
+      updateTotal();
+      document.getElementById("orderModal").classList.add("open");
+    }
+
+    function selectGalleryImg(el, url) {
+      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+      document.getElementById("mMainImg").src = url;
+    }
+
+    function selectVariant(type, val, btn) {
+      const parent = btn.parentElement;
+      parent.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (type === "size") selectedSize = val;
+      if (type === "color") selectedColor = val;
+    }
+
+    function closeModal() {
+      document.getElementById("orderModal").classList.remove("open");
+    }
+
+    function togglePaymentBox() {
+      const method = document.getElementById("cPayment").value;
+      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
+      updateTotal();
+    }
+
+    function updateTotal() {
+      const subtotal = Number(activeProduct?.price || 0);
+      const zone = document.getElementById("cZone").value;
+      const shipping = zone === "outside" ? 120 : 70;
+      const method = document.getElementById("cPayment").value;
+      const advance = method === "bkash_advance" ? shipping : 0;
+      const total = subtotal + shipping;
+      const codDue = Math.max(0, total - advance);
+
+      document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
+      document.getElementById("sumShipping").textContent = "৳" + shipping;
+      document.getElementById("sumAdvance").textContent = "৳" + advance;
+      document.getElementById("sumCod").textContent = "৳" + codDue;
+      document.getElementById("bkashDueText").textContent = "৳" + shipping;
+      document.getElementById("mTotal").textContent = "৳" + total;
+    }
+
+    async function startBkashRedirect() {
+      const zone = document.getElementById("cZone").value;
+      const r = await fetch("/api/checkout/bkash/start", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery_zone: zone })
+      });
+      if (r.status === 401) {
+        pendingOrderAfterAuth = false;
+        openAuthModal("login");
+        return;
+      }
+      const d = await r.json().catch(() => ({}));
+      window.open(d.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
+    }
+
+    async function submitOrder() {
+      const msg = document.getElementById("orderMsg");
+      msg.textContent = "";
+      if (!activeProduct) return;
+
+      if (!currentUser) {
+        pendingOrderAfterAuth = true;
+        openAuthModal("login");
+        return;
+      }
+
+      const customerName = document.getElementById("cName").value.trim();
+      const phone = document.getElementById("cPhone").value.trim();
+      const address = document.getElementById("cAddress").value.trim();
+      const zone = document.getElementById("cZone").value;
+      const paymentMethod = document.getElementById("cPayment").value;
+      const bkashSender = document.getElementById("bkashSender").value.trim();
+      const bkashTrxId = document.getElementById("bkashTrxId").value.trim();
+
+      if (!customerName || !phone || !address) {
+        msg.textContent = "নাম, ফোন নম্বর এবং ঠিকানা দিন।";
+        return;
+      }
+
+      const variantParts = [];
+      if (selectedSize) variantParts.push(`Size: ${selectedSize}`);
+      if (selectedColor) variantParts.push(`Colour: ${selectedColor}`);
+
+      const btn = document.getElementById("submitOrderBtn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        const r = await fetch("/api/orders", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customer_name: customerName,
+            phone,
+            address,
+            delivery_zone: zone,
+            payment_method: paymentMethod,
+            bkash_sender: bkashSender,
+            bkash_trx_id: bkashTrxId,
+            items: [{
+              id: activeProduct.id,
+              qty: 1,
+              variant: variantParts.join(" | ")
+            }]
+          })
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.status === 401) {
+          pendingOrderAfterAuth = true;
+          openAuthModal("login");
+          return;
+        }
+        if (!r.ok) throw new Error(d.error || "Order failed");
+        msg.textContent = `Order #${d.orderId} confirmed! Total: ৳${d.total}`;
+        await Promise.all([loadProducts(), refreshCatalogCache()]);
+      } catch (err) {
+        msg.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirm Order";
+      }
+    }
+
+    const qInput = document.getElementById("q");
+    const suggestBox = document.getElementById("searchSuggest");
+
+    qInput.addEventListener("input", () => {
+      clearTimeout(suggestTimer);
+      suggestTimer = setTimeout(() => renderSuggestions(qInput.value), 110);
+    });
+
+    qInput.addEventListener("focus", () => {
+      if (qInput.value.trim()) renderSuggestions(qInput.value);
+    });
+
+    qInput.addEventListener("keydown", (e) => {
+      if (suggestBox.hidden || !suggestItems.length) {
+        if (e.key === "Escape") hideSuggest();
+        return;
+      }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        suggestActiveIdx = (suggestActiveIdx + 1) % suggestItems.length;
+        highlightSuggest();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        suggestActiveIdx = (suggestActiveIdx - 1 + suggestItems.length) % suggestItems.length;
+        highlightSuggest();
+      } else if (e.key === "Enter" && suggestActiveIdx >= 0) {
+        e.preventDefault();
+        const chosen = suggestItems[suggestActiveIdx]?.product;
+        hideSuggest();
+        if (chosen) openProductByObj(chosen);
+      } else if (e.key === "Escape") {
+        hideSuggest();
+      }
+    });
+
+    function highlightSuggest() {
+      const rows = suggestBox.querySelectorAll(".suggest-item[data-idx]");
+      rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx));
+    }
+
+    suggestBox.addEventListener("click", (e) => {
+      const row = e.target.closest(".suggest-item[data-idx]");
+      if (!row) return;
+      const chosen = suggestItems[Number(row.dataset.idx)]?.product;
+      hideSuggest();
+      if (chosen) openProductByObj(chosen);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box-wrap")) hideSuggest();
+    });
+
+    (async () => {
+      renderSubcats();
+      await Promise.all([checkAuth(), checkAdminSession(), refreshCatalogCache()]);
+      await loadProducts();
+    })();
+  </script>
+</body>
+</html>
