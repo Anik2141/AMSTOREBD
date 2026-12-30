@@ -467,7 +467,93 @@
         if (!r.ok) throw new Error(data.error || "OTP পাঠাতে সমস্যা হয়েছে।");
         document.getElementById("otpStep").style.display = "block";
         msg.textContent = data.dev_otp
-          ? `${data.message} (Test OTP: ${data.dev_otp})` : (data.message \vert{}\vert{} "Verification code পাঠানো হয়েছে।"); } catch (err) { msg.textContent = err.message; } }  async function submitRegisterVerify(e) { e.preventDefault(); const msg = document.getElementById("authMsg"); msg.textContent = ""; const code = document.getElementById("regOtp").value.trim(); const phone = document.getElementById("regPhone").value.trim(); const email = document.getElementById("regEmail").value.trim().toLowerCase(); const target = otpTarget \vert{}\vert{} email \vert{}\vert{} phone;  if (!code) { msg.textContent = "Verification code দিন।"; return; }  try { const r = await fetch("/api/auth/register", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target, phone, email, code }) }); const data = await r.json().catch(() => ({})); if (!r.ok) throw new Error(data.error \vert{}\vert{} "Verification failed"); await finishAuthSuccess(data.user); } catch (err) { msg.textContent = err.message; } }  async function finishAuthSuccess(user) { currentUser = user; renderAuthNav(); const shouldSubmit = pendingOrderAfterAuth; closeAuthModal(); if (currentUser) { if (currentUser.name) document.getElementById("cName").value = currentUser.name; if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone; } if (shouldSubmit && activeProduct) { await submitOrder(); } }  async function logoutCustomer() { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}); currentUser = null; renderAuthNav(); }  document.querySelectorAll(".cat-btn").forEach(btn => { btn.addEventListener("click", () => { document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); currentCat = btn.dataset.cat; loadProducts(); }); });  async function loadProducts() { const q = document.getElementById("q").value.trim(); const params = new URLSearchParams(); if (currentCat && currentCat !== "All") params.set("category", currentCat); if (q) params.set("q", q);  const statusEl = document.getElementById("statusText"); const grid = document.getElementById("grid"); statusEl.textContent = "Loading products...";  try { const res = await fetch("/api/products?" + params.toString()); const data = await res.json(); const list = Array.isArray(data) ? data : (data.products \vert{}\vert{} []); productsCache = list;  if (!list.length) { statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।"; grid.innerHTML = ""; return; } statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
+          ? `${data.message} (Test OTP: ${data.dev_otp})`
+          : (data.message || "Verification code পাঠানো হয়েছে।");
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function submitRegisterVerify(e) {
+      e.preventDefault();
+      const msg = document.getElementById("authMsg");
+      msg.textContent = "";
+      const code = document.getElementById("regOtp").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
+      const target = otpTarget || email || phone;
+
+      if (!code) {
+        msg.textContent = "Verification code দিন।";
+        return;
+      }
+
+      try {
+        const r = await fetch("/api/auth/register", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target, phone, email, code })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "Verification failed");
+        await finishAuthSuccess(data.user);
+      } catch (err) {
+        msg.textContent = err.message;
+      }
+    }
+
+    async function finishAuthSuccess(user) {
+      currentUser = user;
+      renderAuthNav();
+      const shouldSubmit = pendingOrderAfterAuth;
+      closeAuthModal();
+      if (currentUser) {
+        if (currentUser.name) document.getElementById("cName").value = currentUser.name;
+        if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
+      }
+      if (shouldSubmit && activeProduct) {
+        await submitOrder();
+      }
+    }
+
+    async function logoutCustomer() {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      currentUser = null;
+      renderAuthNav();
+    }
+
+    document.querySelectorAll(".cat-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentCat = btn.dataset.cat;
+        loadProducts();
+      });
+    });
+
+    async function loadProducts() {
+      const q = document.getElementById("q").value.trim();
+      const params = new URLSearchParams();
+      if (currentCat && currentCat !== "All") params.set("category", currentCat);
+      if (q) params.set("q", q);
+
+      const statusEl = document.getElementById("statusText");
+      const grid = document.getElementById("grid");
+      statusEl.textContent = "Loading products...";
+
+      try {
+        const res = await fetch("/api/products?" + params.toString());
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.products || []);
+        productsCache = list;
+
+        if (!list.length) {
+          statusEl.textContent = "কোনো প্রোডাক্ট পাওয়া যায়নি।";
+          grid.innerHTML = "";
+          return;
+        }
+        statusEl.textContent = `${list.length}টি প্রোডাক্ট পাওয়া গেছে`;
 
         grid.innerHTML = list.map((p, idx) => {
           const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
@@ -484,9 +570,10 @@
               <div class="card-body">
                 <h3 class="title">${safe(p.name)}</h3>
                 <div class="price-row">
-                  <span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
+                  <span class="price">৳${price}</span>
+                  ${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}
                 </div>
-                <div class="meta">${safe(p.category \vert{}\vert{} "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
+                <div class="meta">${safe(p.category || "Store")} • Stock: ${safe(p.stock ?? "Available")}</div>
                 <button class="buy-btn" type="button" onclick="openOrder(${idx})">Order Now</button>
               </div>
             </article>
@@ -622,4 +709,80 @@
         const data = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(data.error || "bKash start failed");
         window.open(data.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
-        msg.textContent = `01
+        msg.textContent = `01729562141-এ ৳${data.advance_amount} পাঠিয়ে TrxID বসিয়ে Confirm Order দিন।`;
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    async function submitOrder() {
+      const msg = document.getElementById("orderMsg");
+      msg.textContent = "";
+      await checkAuth();
+      if (!currentUser) {
+        pendingOrderAfterAuth = true;
+        openAuthModal("login");
+        return;
+      }
+
+      const customer_name = document.getElementById("cName").value.trim();
+      const phone = document.getElementById("cPhone").value.trim();
+      const address = document.getElementById("cAddress").value.trim();
+      const zone = document.getElementById("cZone").value;
+      const payment_method = document.getElementById("cPayment").value;
+      const bkash_sender = document.getElementById("bkashSender").value.trim();
+      const bkash_trx_id = document.getElementById("bkashTrxId").value.trim();
+
+      if (!customer_name || !phone || !address) {
+        msg.textContent = "নাম, ফোন নম্বর ও ঠিকানা দিন।";
+        return;
+      }
+      if (payment_method === "bkash_advance" && !bkash_trx_id) {
+        msg.textContent = "bKash ডেলিভারি চার্জের TrxID দিন।";
+        return;
+      }
+
+      const variantParts = [];
+      if (selectedSize) variantParts.push(`Size: ${selectedSize}`);
+      if (selectedColor) variantParts.push(`Colour: ${selectedColor}`);
+      const variant = variantParts.join(", ");
+
+      try {
+        const r = await fetch("/api/orders", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            product_id: activeProduct.id,
+            product_name: activeProduct.name,
+            variant,
+            customer_name,
+            phone,
+            address,
+            delivery_zone: zone,
+            payment_method,
+            bkash_sender,
+            bkash_trx_id
+          })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (r.status === 401) {
+          pendingOrderAfterAuth = true;
+          openAuthModal("login");
+          return;
+        }
+        if (!r.ok) throw new Error(data.error || "Order failed");
+        msg.textContent = `অর্ডার কনফার্ম হয়েছে! Order #${data.id ?? data.orderId ?? ""}`;
+        document.getElementById("cAddress").value = "";
+        document.getElementById("bkashTrxId").value = "";
+        await loadProducts();
+      } catch (e) {
+        msg.textContent = e.message;
+      }
+    }
+
+    checkAuth();
+    loadProducts();
+  </script>
+</body>
+</html>
