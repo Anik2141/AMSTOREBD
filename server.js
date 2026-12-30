@@ -334,6 +334,7 @@ app.get("/api/products", (req, res) => {
       price: p.price,
       compare_price: p.compare_price,
       stock: p.stock,
+      sold_out: Number(p.stock) <= 0,
       supplier: p.supplier,
       sku: p.supplier_sku,
       supplier_sku: p.supplier_sku,
@@ -412,7 +413,7 @@ app.post("/api/orders", customerAuth, (req, res) => {
       return res.status(400).json({ error: "Invalid product or quantity." });
     }
     if (p.stock < qty) {
-      return res.status(400).json({ error: `${p.name} is out of stock.` });
+      return res.status(400).json({ error: `${p.name} is sold out / out of stock.` });
     }
     const variant = String(item.variant || body.variant || "").slice(0, 80);
     valid.push({ ...p, qty, variant });
@@ -534,6 +535,35 @@ app.patch("/api/admin/orders/:id", auth, (req, res) => {
   res.json({ ok: info.changes > 0 });
 });
 
+// Admin: Full Product Upload History (active + sold_out + archived)
+app.get("/api/admin/products", auth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT id,name,category,price,compare_price,stock,supplier,supplier_sku,description,images_json,variants_json,active
+    FROM products
+    ORDER BY id DESC
+  `).all();
+
+  const products = rows.map(p => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price: p.price,
+    compare_price: p.compare_price,
+    stock: p.stock,
+    sold_out: Number(p.stock) <= 0,
+    supplier: p.supplier,
+    sku: p.supplier_sku,
+    supplier_sku: p.supplier_sku,
+    description: p.description,
+    images: safeJson(p.images_json, []),
+    variants: safeJson(p.variants_json, []),
+    active: p.active,
+    status: p.active === 1 && p.stock > 0 ? "active" : (p.active === 1 ? "sold_out" : "archived")
+  }));
+
+  res.json({ products });
+});
+
 app.post("/api/admin/products", auth, (req, res) => {
   const body = req.body || {};
   const name = String(body.name || "").trim();
@@ -570,8 +600,45 @@ app.post("/api/admin/products", auth, (req, res) => {
   res.status(201).json({ id: r.lastInsertRowid });
 });
 
+// Admin: Edit / Sell Off (stock=0) / Restock / Archive
+app.patch("/api/admin/products/:id", auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid product id" });
+
+  const existing = db.prepare("SELECT * FROM products WHERE id=?").get(id);
+  if (!existing) return res.status(404).json({ error: "Product not found" });
+
+  const body = req.body || {};
+  const name = body.name !== undefined ? String(body.name).trim() || existing.name : existing.name;
+  const category = body.category !== undefined ? String(body.category).trim() || existing.category : existing.category;
+  const price = body.price !== undefined && Number.isFinite(Number(body.price))
+    ? Math.max(1, Math.round(Number(body.price)))
+    : existing.price;
+  const comparePrice = body.compare_price !== undefined && Number.isFinite(Number(body.compare_price))
+    ? Math.max(0, Math.round(Number(body.compare_price)))
+    : existing.compare_price;
+  const stock = body.stock !== undefined && Number.isFinite(Number(body.stock))
+    ? Math.max(0, Math.round(Number(body.stock)))
+    : existing.stock;
+  const description = body.description !== undefined ? String(body.description).trim() : existing.description;
+  const active = body.active !== undefined ? (Number(body.active) ? 1 : 0) : existing.active;
+  const variants = body.variants !== undefined
+    ? JSON.stringify(normalizeStringArray(body.variants))
+    : existing.variants_json;
+
+  db.prepare(`
+    UPDATE products
+    SET name=?, category=?, price=?, compare_price=?, stock=?, description=?, variants_json=?, active=?
+    WHERE id=?
+  `).run(name, category, price, comparePrice, stock, description, variants, active, id);
+
+  res.json({ ok: true, id, stock, active });
+});
+
 app.delete("/api/admin/products/:id", auth, (req, res) => {
-  db.prepare("UPDATE products SET active=0 WHERE id=?").run(Number(req.params.id));
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: "Invalid product id" });
+  db.prepare("UPDATE products SET active=0 WHERE id=?").run(id);
   res.json({ ok: true });
 });
 
