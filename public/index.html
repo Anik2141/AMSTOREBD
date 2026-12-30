@@ -16,13 +16,13 @@
     .topbar a { color:#fff; text-decoration:none; }
     .nav { max-width:1220px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 
-    .drawer-toggle { border:1px solid var(--line); background:#fff; color:var(--ink); padding:8px 11px; border-radius:8px; font-weight:800; cursor:pointer; }
-    .brand-logo { display:inline-flex; align-items:center; gap:9px; text-decoration:none; flex-shrink:0; animation:logoFade .35s ease-out; }
+    .drawer-toggle { border:1px solid var(--line); background:#fff; color:var(--ink); padding:8px 12px; border-radius:8px; font-weight:900; font-size:16px; cursor:pointer; line-height:1; }
+    .drawer-toggle:hover { background:#fff7ed; border-color:var(--accent); color:var(--accent); }
+    .brand-logo { display:inline-flex; align-items:center; gap:9px; text-decoration:none; flex-shrink:0; }
     .brand-text { display:flex; align-items:baseline; gap:4px; }
     .brand-text strong { font-size:20px; font-weight:900; letter-spacing:-.5px; color:var(--ink); }
     .brand-text strong span { color:var(--accent); }
     .brand-text small { font-size:11px; font-weight:800; padding:1px 6px; border-radius:4px; background:var(--badge); color:var(--accent); }
-    @keyframes logoFade { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
 
     .search-box-wrap { position:relative; flex:1; min-width:210px; }
     .search-wrap { display:flex; background:#f2f4f7; border-radius:10px; overflow:hidden; border:1px solid transparent; }
@@ -50,7 +50,7 @@
 
     .drawer-backdrop { position:fixed; inset:0; background:rgba(16,24,40,.45); display:none; z-index:190; }
     .drawer-backdrop.open { display:block; }
-    .side-drawer { position:fixed; top:0; left:-285px; width:275px; height:100vh; background:#fff; border-right:1px solid var(--line); z-index:200; padding:16px; overflow:auto; transition:left .2s ease; box-shadow:0 12px 30px rgba(16,24,40,.16); }
+    .side-drawer { position:fixed; top:0; left:-290px; width:280px; height:100vh; background:#fff; border-right:1px solid var(--line); z-index:200; padding:16px; overflow:auto; transition:left .2s ease; box-shadow:0 12px 30px rgba(16,24,40,.16); }
     .side-drawer.open { left:0; }
     .side-item { width:100%; border:0; background:transparent; text-align:left; padding:10px 12px; border-radius:10px; font:inherit; font-size:14px; font-weight:600; color:var(--ink); cursor:pointer; display:flex; justify-content:space-between; align-items:center; }
     .side-item:hover, .side-item.active { background:#fff7ed; color:var(--accent); }
@@ -160,7 +160,7 @@
       <div><a href="/about.html">About</a> • <a href="/contact.html">Contact</a></div>
     </div>
     <div class="nav">
-      <button type="button" class="drawer-toggle" onclick="toggleDrawer(true)">☰</button>
+      <button type="button" class="drawer-toggle" onclick="toggleDrawer(true)" aria-label="Open menu">☰</button>
       <a href="/" class="brand-logo" aria-label="AMSTOREBD Home">
         <svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
           <rect width="36" height="36" rx="9" fill="#F85606"/>
@@ -403,13 +403,14 @@
       const orders = Array.isArray(data) ? data : (data.orders || []);
       const activeCnt = orders.filter(o => !["delivered","cancelled"].includes(String(o.status || "").toLowerCase())).length;
       const gross = orders.reduce((s, o) => s + Number(o.total || 0), 0);
-      const shipping = orders.reduce((s, o) => s + Number(o.delivery_charge || 0), 0);
+      const shipping = orders.reduce((s, o) => s + Number(o.shipping || o.delivery_charge || 0), 0);
+      const profit = orders.reduce((s, o) => s + Number(o.profit || 0), 0);
       openInfoModal("অ্যাডমিন রিপোর্ট", `
         মোট অর্ডার: <b>${orders.length}</b><br>
         অ্যাক্টিভ অর্ডার: <b>${activeCnt}</b><br>
         মোট সেলস: <b>৳${gross}</b><br>
         ডেলিভারি চার্জ: <b>৳${shipping}</b><br>
-        <span class="meta">নেট প্রফিটের জন্য প্রোডাক্টে cost_price API সংযুক্ত থাকতে হবে।</span>
+        আনুমানিক প্রফিট: <b>৳${profit}</b>
       `);
     }
 
@@ -523,6 +524,7 @@
     async function refreshCatalogCache() {
       try {
         const r = await fetch("/api/products");
+        if (!r.ok) return;
         const d = await r.json().catch(() => ({}));
         allCatalog = Array.isArray(d) ? d : (d.products || []);
         renderWinterCards();
@@ -665,13 +667,15 @@
       if (q) params.set("q", q);
       const statusEl = document.getElementById("statusText"); statusEl.textContent = "Loading products...";
       try {
-        const res = await fetch("/api/products?" + params.toString()), data = await res.json();
+        const res = await fetch("/api/products?" + params.toString());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
         const list = Array.isArray(data) ? data : (data.products || []);
         productsCache = list;
         if (!q && (!currentCat || currentCat === "All")) { allCatalog = list.slice(); renderWinterCards(); }
         statusEl.textContent = list.length ? `${list.length}টি প্রোডাক্ট পাওয়া গেছে` : "কোনো প্রোডাক্ট পাওয়া যায়নি।";
         renderGrid(list);
-      } catch { statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে।"; }
+      } catch { statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে (Render/API চেক করুন)।"; }
     }
 
     async function adminPatchProduct(id, payload) {
