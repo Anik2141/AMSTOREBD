@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f85606'/%3E%3Cpath d='M16 46L26.5 18H32.5L43 46H37.2L35 39.5H25L22.8 46H16ZM26.6 34.4H33.4L30 24.3L26.6 34.4Z' fill='%23fff'/%3E%3Ccircle cx='49' cy='18' r='5.5' fill='%23ffe818'/%3E%3C/svg%3E">
   <style>
-    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --accent-dark:#d94800; --card:#fff; --line:#e4e7ec; --badge:#fff1e8; }
+    :root { --bg:#f4f5f7; --ink:#101828; --muted:#667085; --accent:#f85606; --accent-dark:#d94800; --card:#fff; --line:#e4e7ec; --badge:#fff1e8; --ok:#067647; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
 
@@ -45,6 +45,8 @@
     .nav-links a, .nav-btn { color:var(--ink); text-decoration:none; font-weight:600; padding:7px 11px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; font:inherit; display:inline-flex; align-items:center; gap:7px; }
     .nav-links a:hover, .nav-btn:hover { background:#f2f4f7; }
     .nav-btn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .admin-active-pill { display:none; align-items:center; gap:6px; background:#ecfdf3; color:var(--ok); border:1px solid #abefc6; padding:6px 10px; border-radius:999px; font-size:12px; font-weight:800; }
+    .admin-active-pill::before { content:""; width:7px; height:7px; border-radius:999px; background:var(--ok); }
     .user-icon-btn { border:0; background:transparent; color:var(--ink); display:inline-flex; align-items:center; gap:7px; padding:6px 10px; border-radius:10px; font:inherit; font-weight:700; cursor:pointer; }
     .user-icon-btn:hover { background:#f2f4f7; }
 
@@ -68,13 +70,21 @@
     .cod-pill { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); padding:8px 14px; border-radius:10px; font-size:13px; font-weight:600; }
 
     .winter-group { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:16px; }
-    .winter-banner { text-align:center; font-weight:900; font-size:17px; padding:10px 14px; border-radius:12px; margin-bottom:14px; color:#d94800; border:1px solid #f5d0fe; background:linear-gradient(90deg,#ffd6e7 0%,#eef2ff 50%,#cffafe 100%); }
-    .subcat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(102px,1fr)); gap:10px; }
-    .subcat-tile { position:relative; border:1.5px solid #bae6fd; border-radius:12px; padding:10px 6px 8px; background:#fff; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; transition:transform .12s ease, border-color .12s ease, background .12s ease; }
-    .subcat-tile:hover, .subcat-tile.active { border-color:var(--accent); background:#fff7ed; transform:translateY(-1px); }
+    .winter-head { display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; padding:10px 14px; border-radius:12px; margin-bottom:14px; color:#d94800; border:1px solid #f5d0fe; background:linear-gradient(90deg,#ffd6e7 0%,#eef2ff 50%,#cffafe 100%); position:relative; }
+    .winter-banner { font-weight:900; font-size:17px; }
+    .add-grp-btn { border:1px solid var(--accent); background:#fff; color:var(--accent); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; cursor:pointer; }
+    .add-grp-btn:hover { background:var(--accent); color:#fff; }
+
+    .subcat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:10px; }
+    .subcat-card { position:relative; border:1.5px solid #bae6fd; border-radius:12px; padding:10px 6px 8px; background:#fff; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; transition:transform .12s ease, border-color .12s ease, background .12s ease; }
+    .subcat-card:hover, .subcat-card.active { border-color:var(--accent); background:#fff7ed; transform:translateY(-1px); }
+    .subcat-pick { border:0; background:transparent; padding:0; width:100%; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; }
     .subcat-badge { position:absolute; top:5px; right:6px; font-size:10px; font-weight:800; color:#475467; background:#f2f4f7; padding:1px 6px; border-radius:999px; }
-    .subcat-tile img { width:56px; height:56px; object-fit:contain; border-radius:8px; background:#f8fafc; }
-    .subcat-tile span { font-size:11.5px; font-weight:700; line-height:1.25; color:var(--ink); }
+    .subcat-pick img { width:56px; height:56px; object-fit:contain; border-radius:8px; background:#f8fafc; }
+    .subcat-pick span { font-size:11.5px; font-weight:700; line-height:1.25; color:var(--ink); }
+    .grp-admin-bar { display:flex; gap:4px; margin-top:2px; }
+    .grp-mini { border:1px solid var(--line); background:#f8fafc; color:var(--ink); font-size:10px; font-weight:700; padding:2px 6px; border-radius:6px; cursor:pointer; }
+    .grp-mini.del { background:#fee4e2; color:#b42318; border-color:#fecdca; }
 
     main { margin-bottom:48px; }
     .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px; }
@@ -179,6 +189,7 @@
       </div>
 
       <nav class="nav-links">
+        <span id="adminActiveBadge" class="admin-active-pill">Admin Active</span>
         <button id="authIconBtn" class="user-icon-btn" type="button" onclick="openAuthModal('login')" aria-label="Login or Register">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/>
@@ -212,11 +223,17 @@
 
   <section class="subcats-wrap" id="subcatsWrap">
     <div class="winter-group">
-      <div class="winter-banner">জেন্টস উইন্টার</div>
+      <div class="winter-head">
+        <span class="winter-banner">জেন্টস উইন্টার</span>
+        <button type="button" class="add-grp-btn" data-admin-only onclick="addGroupFromHome('mens_winter')">+ Add Group</button>
+      </div>
       <div class="subcat-grid" id="gentsSubcats"></div>
     </div>
     <div class="winter-group">
-      <div class="winter-banner">লেডিস উইন্টার</div>
+      <div class="winter-head">
+        <span class="winter-banner">লেডিস উইন্টার</span>
+        <button type="button" class="add-grp-btn" data-admin-only onclick="addGroupFromHome('womens_winter')">+ Add Group</button>
+      </div>
       <div class="subcat-grid" id="ladiesSubcats"></div>
     </div>
   </section>
@@ -313,21 +330,20 @@
   <footer><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/privacy-policy.html">Privacy</a><a href="/terms.html">Terms</a></footer>
 
   <script>
-    const GENTS_WINTER = [
-      ["Solid Hoodie","সলিড হুডি"],["Contrast Hoodie","কনট্রাস্ট হুডি"],["Padding Jacket","প্যাডিং জ্যাকেট"],
-      ["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Vest Jacket","ভেস্ট জ্যাকেট"],["Gents Sweatshirt","জেন্টস সুইটশার্ট"],
-      ["Gents Sweater","জেন্টস সুয়েটার"],["Full Sleeve T-Shirt","ফুল স্লিভ টিশার্ট"],["Denim Shirt","ডেনিম শার্ট"],
-      ["Denim Jacket","ডেনিম জ্যাকেট"],["Gents Shacket","জেন্টস শ্যাকেট"],["Hoodie Set","হুডি সেট"],
-      ["Full Sleeve Set","ফুল স্লিভ সেট"],["Denim Pant","ডেনিম প্যান্ট"],["Joggers","জগার্স"],["Pant+Trouser","প্যান্ট+ট্রাউজার"]
-    ];
-    const LADIES_WINTER = [
-      ["Ladies Hoodie","লেডিস হুডি"],["Varsity Jacket","ভার্সিটি জ্যাকেট"],["Ladies Jacket","লেডিস জ্যাকেট"],
-      ["Denim Jacket","ডেনিম জ্যাকেট"],["Ladies Overcoat","লেডিস ওভারকোট"],["Ladies Sweater","লেডিস সুয়েটার"],
-      ["Sweatshirt","সুয়েটশার্ট"],["Ladies Shawl","লেডিস শাল"]
-    ];
+    const FALLBACK_GROUPS = {
+      mens_winter: [
+        "সলিড হুডি","কনট্রাস্ট হুডি","প্যাডিং জ্যাকেট","ভার্সিটি জ্যাকেট","ভেস্ট জ্যাকেট",
+        "জেন্টস সুইটশার্ট","জেন্টস সুয়েটার","ফুল স্লিভ টিশার্ট","ডেনিম শার্ট","ডেনিম জ্যাকেট",
+        "জেন্টস শ্যাকেট","হুডি সেট","ফুল স্লিভ সেট","ডেনিম প্যান্ট","জগার্স","প্যান্ট+ট্রাউজার"
+      ],
+      womens_winter: [
+        "লেডিস হুডি","ভার্সিটি জ্যাকেট","লেডিস জ্যাকেট","ডেনিম জ্যাকেট",
+        "লেডিস ওভারকোট","লেডিস সুয়েটার","সুয়েটশার্ট","লেডিস শাল"
+      ]
+    };
 
     let currentCat = "All", activeSubcat = "", allCatalog = [], productsCache = [], activeProduct = null;
-    let selectedSize = "", selectedColor = "", currentUser = null, isAdminLoggedIn = false;
+    let groupsCache = [], selectedSize = "", selectedColor = "", currentUser = null, isAdminLoggedIn = false;
     let pendingOrderAfterAuth = false, otpTarget = "", suggestItems = [], suggestActiveIdx = -1, suggestTimer = null;
     let favIds = JSON.parse(localStorage.getItem("am_favs") || "[]");
     let cartItems = JSON.parse(localStorage.getItem("am_cart") || "[]");
@@ -340,10 +356,18 @@
       document.getElementById("drawerBackdrop").classList.toggle("open", open);
     }
 
+    function applyAdminUi() {
+      document.getElementById("adminActiveBadge").style.display = isAdminLoggedIn ? "inline-flex" : "none";
+      document.getElementById("adminSideGroup").style.display = isAdminLoggedIn ? "block" : "none";
+      document.querySelectorAll("[data-admin-only]").forEach(el => {
+        el.style.display = isAdminLoggedIn ? "" : "none";
+      });
+    }
+
     function updateSideBadges() {
       document.getElementById("favCount").textContent = favIds.length;
       document.getElementById("cartCount").textContent = cartItems.reduce((s, x) => s + (x.qty || 1), 0);
-      document.getElementById("adminSideGroup").style.display = isAdminLoggedIn ? "block" : "none";
+      applyAdminUi();
     }
 
     function openInfoModal(title, html) {
@@ -414,385 +438,507 @@
       `);
     }
 
-    function matchSubcat(p, key, grp) {
+    async function loadGroups() {
+      try {
+        const r = await fetch("/api/groups", { credentials: "same-origin" });
+        const data = await r.json().catch(() => ({}));
+        groupsCache = Array.isArray(data.groups) ? data.groups : [];
+      } catch {
+        groupsCache = [];
+      }
+      renderWinterCards();
+    }
+
+    function getGroupsForSection(sectionKey) {
+      const rows = groupsCache.filter(g => g.section_key === sectionKey);
+      if (rows.length) return rows;
+      return (FALLBACK_GROUPS[sectionKey] || []).map((name, idx) => ({
+        id: null,
+        section_key: sectionKey,
+        name,
+        sort_order: idx + 1
+      }));
+    }
+
+    function matchSubcat(p, name, grp) {
       const saved = String(p.sub_category || "").trim().toLowerCase();
-      if (saved) return saved === key.toLowerCase();
+      const target = String(name || "").trim().toLowerCase();
+      if (saved) return saved === target;
       const hay = `${p.name || ""} ${p.description || ""}`.toLowerCase();
-      const k = key.toLowerCase().replace(/^(gents|ladies)\s+/i, "");
-      return grp === "ladies" ? hay.includes("ladies") && hay.includes(k) : !hay.includes("ladies") && hay.includes(k);
+      return hay.includes(target) && (grp === "womens_winter" ? hay.includes("ladies") || hay.includes("লেডিস") : true);
     }
 
     function renderWinterCards() {
-      const paint = (list, id, grp) => {
-        const el = document.getElementById(id);
+      const paint = (sectionKey, elId) => {
+        const el = document.getElementById(elId);
         if (!el) return;
-        el.innerHTML = list.map(([key, bn]) => {
-          const hits = allCatalog.filter(p => matchSubcat(p, key, grp));
+        const list = getGroupsForSection(sectionKey);
+        el.innerHTML = list.map(g => {
+          const hits = allCatalog.filter(p => matchSubcat(p, g.name, sectionKey));
           const thumb = (hits[0]?.images?.[0]) || hits[0]?.image_url || fallbackImg;
-          const on = activeSubcat === `${grp}:${key}` ? "active" : "";
-          return `<button type="button" class="subcat-tile ${on}" onclick="pickWinter('${grp}','${key}')">
-            <span class="subcat-badge">${hits.length}</span>
-            <img src="${safe(thumb)}" alt="${safe(bn)}" onerror="this.src='${fallbackImg}'">
-            <span>${safe(bn)}</span>
-          </button>`;
+          const key = `${sectionKey}:${g.name}`;
+          const on = activeSubcat === key ? "active" : "";
+          const adminBar = isAdminLoggedIn && g.id
+            ? `<div class="grp-admin-bar">
+                 <button type="button" class="grp-mini" onclick="event.stopPropagation(); renameGroupFromHome(${g.id})">Rename</button>
+                 <button type="button" class="grp-mini del" onclick="event.stopPropagation(); deleteGroupFromHome(${g.id})">Del</button>
+               </div>`
+            : "";
+          return `
+            <div class="subcat-card ${on}">
+              <span class="subcat-badge">${hits.length}</span>
+              <button type="button" class="subcat-pick" onclick="pickWinter('${sectionKey}', ${JSON.stringify(g.name)})">
+                <img src="${safe(thumb)}" alt="${safe(g.name)}" onerror="this.src='${fallbackImg}'">
+                <span>${safe(g.name)}</span>
+              </button>
+              ${adminBar}
+            </div>
+          `;
         }).join("");
       };
-      paint(GENTS_WINTER, "gentsSubcats", "gents");
-      paint(LADIES_WINTER, "ladiesSubcats", "ladies");
+      paint("mens_winter", "gentsSubcats");
+      paint("womens_winter", "ladiesSubcats");
     }
 
-    function pickWinter(grp, key) {
-      const tag = `${grp}:${key}`;
-      activeSubcat = activeSubcat === tag ? "" : tag;
-      document.getElementById("q").value = activeSubcat ? key.replace(/^(gents|ladies)\s+/i, "") : "";
+    function pickWinter(sectionKey, name) {
+      const key = `${sectionKey}:${name}`;
+      activeSubcat = activeSubcat === key ? "" : key;
       renderWinterCards();
       loadProducts();
     }
 
-    function parseSizeAndColor(variants) {
-      const list = Array.isArray(variants) ? variants : [], sizes = [], colors = [];
-      const sizeSet = new Set(["xs","s","m","l","xl","xxl","xxxl","28","30","32","34","36","38","40","42"]);
-      for (const raw of list) {
-        const item = String(raw || "").trim();
-        if (!item) continue;
-        const sizeMatch = item.match(/^size\s*[:=-]\s*(.+)$/i);
-        const colorMatch = item.match(/^(colou?r)\s*[:=-]\s*(.+)$/i);
-        if (sizeMatch) { sizeMatch[1].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => sizes.push(x)); continue; }
-        if (colorMatch) { colorMatch[2].split(/[|/]/).map(x => x.trim()).filter(Boolean).forEach(x => colors.push(x)); continue; }
-        const parts = item.split(/\s*[-/]\s*/);
-        if (parts.length === 2) {
-          const [a, b] = parts;
-          if (sizeSet.has(a.toLowerCase())) { sizes.push(a); colors.push(b); continue; }
-          if (sizeSet.has(b.toLowerCase())) { colors.push(a); sizes.push(b); continue; }
-        }
-        if (sizeSet.has(item.toLowerCase())) sizes.push(item);
-        else colors.push(item);
-      }
-      return { sizes: [...new Set(sizes)], colors: [...new Set(colors)] };
+    async function addGroupFromHome(sectionKey) {
+      if (!isAdminLoggedIn) return (window.location.href = "/admin.html");
+      const name = prompt("নতুন গ্রুপের নাম লেখো:");
+      if (!name || !name.trim()) return;
+      const r = await fetch("/api/admin/groups", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section_key: sectionKey, name: name.trim() })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return alert(d.error || "Group add failed");
+      await loadGroups();
     }
 
-    function scoreProduct(p, query) {
-      const q = String(query || "").trim().toLowerCase();
-      if (!q) return 0;
-      const name = String(p.name || "").toLowerCase(), cat = String(p.category || "").toLowerCase();
-      const sku = String(p.sku || p.supplier_sku || "").toLowerCase(), desc = String(p.description || "").toLowerCase();
-      const vars = (Array.isArray(p.variants) ? p.variants : []).join(" ").toLowerCase();
-      let score = 0;
-      if (name.startsWith(q)) score += 100; else if (name.includes(q)) score += 70;
-      if (sku.includes(q)) score += 50; if (cat.includes(q)) score += 35; if (vars.includes(q)) score += 25; if (desc.includes(q)) score += 15;
-      for (const t of q.split(/\s+/).filter(Boolean)) {
-        if (name.includes(t)) score += 20; if (cat.includes(t)) score += 10; if (vars.includes(t)) score += 8; if (desc.includes(t)) score += 5;
-      }
-      return score;
+    async function renameGroupFromHome(id) {
+      if (!isAdminLoggedIn) return;
+      const grp = groupsCache.find(g => Number(g.id) === Number(id));
+      if (!grp) return;
+      const nextName = prompt("নতুন গ্রুপের নাম লেখো:", grp.name);
+      if (nextName === null || !nextName.trim()) return;
+      const r = await fetch(`/api/admin/groups/${id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: nextName.trim() })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return alert(d.error || "Rename failed");
+      await loadGroups();
     }
 
-    function hideSuggest() {
-      const box = document.getElementById("searchSuggest");
-      box.hidden = true; box.innerHTML = ""; suggestItems = []; suggestActiveIdx = -1;
+    async function deleteGroupFromHome(id) {
+      if (!isAdminLoggedIn) return;
+      const grp = groupsCache.find(g => Number(g.id) === Number(id));
+      if (!grp) return;
+      if (!confirm(`"${grp.name}" ডিলিট করবে?`)) return;
+      const r = await fetch(`/api/admin/groups/${id}`, {
+        method: "DELETE",
+        credentials: "same-origin"
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return alert(d.error || "Delete failed");
+      await loadGroups();
     }
-
-    function renderSuggestions(query) {
-      const box = document.getElementById("searchSuggest"), q = String(query || "").trim().toLowerCase();
-      if (!q) return hideSuggest();
-      const ranked = allCatalog.map(p => ({ p, score: scoreProduct(p, q) })).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
-      let related = [];
-      if (ranked.length && ranked.length < 6) {
-        const topCat = ranked[0].p.category, picked = new Set(ranked.map(x => x.p.id));
-        related = allCatalog.filter(p => !picked.has(p.id) && p.category === topCat).slice(0, 6 - ranked.length);
-      }
-      suggestItems = ranked.slice(0, 6).map(x => ({ product: x.p, tag: "Match" })).concat(related.map(p => ({ product: p, tag: "Related" })));
-      suggestActiveIdx = -1;
-      if (!suggestItems.length) {
-        box.innerHTML = `<div class="suggest-item"><div class="suggest-meta"><div class="suggest-sub">"${safe(q)}" এর জন্য সাজেশন নেই</div></div></div>`;
-        box.hidden = false; return;
-      }
-      box.innerHTML = suggestItems.map((item, i) => {
-        const p = item.product, img = (Array.isArray(p.images) && p.images[0]) || p.image_url || fallbackImg;
-        const sold = Boolean(p.sold_out) || Number(p.stock ?? 0) <= 0;
-        return `<div class="suggest-item" data-idx="${i}">
-          <img src="${safe(img)}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
-          <div class="suggest-meta">
-            <div class="suggest-title">${safe(p.name)}<span class="suggest-tag ${item.tag === "Related" ? "rel" : ""}">${item.tag}</span></div>
-            <div class="suggest-sub">${safe(p.category || "Store")}${sold ? " • Sold Out" : ""}</div>
-          </div>
-          <div class="suggest-price">৳${Number(p.price || 0)}</div>
-        </div>`;
-      }).join("");
-      box.hidden = false;
-    }
-
-    async function refreshCatalogCache() {
-      try {
-        const r = await fetch("/api/products");
-        if (!r.ok) return;
-        const d = await r.json().catch(() => ({}));
-        allCatalog = Array.isArray(d) ? d : (d.products || []);
-        renderWinterCards();
-      } catch {}
-    }
-
-    async function checkAuth() {
-      try {
-        const r = await fetch("/api/auth/me", { credentials: "same-origin" });
-        const d = await r.json().catch(() => ({}));
-        currentUser = d.user || null;
-      } catch { currentUser = null; }
-      renderAuthNav();
-      if (currentUser) {
-        const nameEl = document.getElementById("cName"), phoneEl = document.getElementById("cPhone");
-        if (nameEl && !nameEl.value) nameEl.value = currentUser.name || "";
-        if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone || "";
-      }
-    }
-
-    async function checkAdminSession() {
-      try { const r = await fetch("/api/admin/me", { credentials: "same-origin" }); isAdminLoggedIn = r.ok; }
-      catch { isAdminLoggedIn = false; }
-      updateSideBadges();
-    }
-
-    function renderAuthNav() {
-      const label = document.getElementById("authLabel"), logoutBtn = document.getElementById("logoutBtn");
-      label.textContent = currentUser ? currentUser.name : "Login / Signup";
-      logoutBtn.style.display = currentUser ? "inline-block" : "none";
-    }
-
-    function openAuthModal(mode = "login") { switchAuthTab(mode); document.getElementById("authMsg").textContent = ""; document.getElementById("authModal").classList.add("open"); }
-    function closeAuthModal() { pendingOrderAfterAuth = false; document.getElementById("authModal").classList.remove("open"); }
-
-    function switchAuthTab(mode) {
-      const isReg = mode === "register";
-      document.getElementById("tabLogin").classList.toggle("active", !isReg);
-      document.getElementById("tabRegister").classList.toggle("active", isReg);
-      document.getElementById("loginForm").style.display = isReg ? "none" : "block";
-      document.getElementById("registerForm").style.display = isReg ? "block" : "none";
-      document.getElementById("authMsg").textContent = "";
-    }
-
-    async function submitLogin(e) {
-      e.preventDefault();
-      const msg = document.getElementById("authMsg"); msg.textContent = "";
-      const identifier = document.getElementById("loginIdentifier").value.trim(), password = document.getElementById("loginPassword").value;
-      try {
-        const r = await fetch("/api/auth/login", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ identifier, phone:identifier, email:identifier, password }) });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || "Login failed");
-        await finishAuthSuccess(data.user);
-      } catch (err) { msg.textContent = err.message; }
-    }
-
-    async function sendRegisterOtp() {
-      const msg = document.getElementById("authMsg"); msg.textContent = "";
-      const name = document.getElementById("regName").value.trim(), phone = document.getElementById("regPhone").value.trim();
-      const email = document.getElementById("regEmail").value.trim().toLowerCase(), password = document.getElementById("regPassword").value;
-      if (!name || (!phone && !email) || password.length < 6) { msg.textContent = "Name, Mobile/Email এবং অন্তত ৬ অক্ষরের password দিন।"; return; }
-      otpTarget = email || phone;
-      try {
-        const r = await fetch("/api/auth/request-otp", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ name, phone, email, password }) });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || "OTP পাঠাতে সমস্যা হয়েছে।");
-        document.getElementById("otpStep").style.display = "block";
-        msg.textContent = data.dev_otp ? `${data.message} (Test OTP: ${data.dev_otp})` : (data.message || "Verification code পাঠানো হয়েছে।");
-      } catch (err) { msg.textContent = err.message; }
-    }
-
-    async function submitRegisterVerify(e) {
-      e.preventDefault();
-      const msg = document.getElementById("authMsg"); msg.textContent = "";
-      const code = document.getElementById("regOtp").value.trim(), phone = document.getElementById("regPhone").value.trim();
-      const email = document.getElementById("regEmail").value.trim().toLowerCase(), target = otpTarget || email || phone;
-      if (!code) { msg.textContent = "Verification code দিন।"; return; }
-      try {
-        const r = await fetch("/api/auth/register", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ target, phone, email, code }) });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.error || "Verification failed");
-        await finishAuthSuccess(data.user);
-      } catch (err) { msg.textContent = err.message; }
-    }
-
-    async function finishAuthSuccess(user) {
-      currentUser = user; renderAuthNav();
-      const shouldSubmit = pendingOrderAfterAuth; closeAuthModal();
-      if (currentUser) {
-        if (currentUser.name) document.getElementById("cName").value = currentUser.name;
-        if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
-      }
-      if (shouldSubmit && activeProduct) await submitOrder();
-    }
-
-    async function logoutCustomer() { await fetch("/api/auth/logout", { method:"POST", credentials:"same-origin" }).catch(() => {}); currentUser = null; renderAuthNav(); }
-
-    document.querySelectorAll(".cat-btn").forEach(btn => btn.addEventListener("click", () => {
-      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active"); currentCat = btn.dataset.cat; activeSubcat = ""; renderWinterCards(); hideSuggest(); loadProducts();
-    }));
 
     function renderGrid(list) {
       const grid = document.getElementById("grid");
-      if (!list.length) { grid.innerHTML = ""; return; }
+      if (!list.length) {
+        grid.innerHTML = `<div class="meta">কোনো প্রোডাক্ট পাওয়া যায়নি।</div>`;
+        return;
+      }
       grid.innerHTML = list.map((p, idx) => {
         const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
-        const price = Number(p.price || 0), compare = Number(p.compare_price || 0);
-        const disc = compare > price && price > 0 ? Math.round(((compare - price) / compare) * 100) : 0;
-        const stockNum = Number(p.stock ?? 0), isSoldOut = Boolean(p.sold_out) || stockNum <= 0, isFav = favIds.includes(p.id);
-        const adminBar = isAdminLoggedIn ? `<div class="admin-actions">
-          <button type="button" class="admin-btn" onclick="quickEditProduct(${p.id}, ${price}, ${stockNum})">Edit</button>
-          <button type="button" class="admin-btn sell" onclick="adminPatchProduct(${p.id}, { stock: 0 })">Sell Off</button>
-          <button type="button" class="admin-btn restock" onclick="adminPatchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
-        </div>` : "";
-        return `<article class="card">
-          <div class="thumb-wrap">
-            ${disc > 0 ? `<span class="disc-badge">-${disc}%</span>` : ""}
-            ${isSoldOut ? `<span class="sold-badge">Sold Out</span>` : ""}
-            <img src="${safe(imgs[0])}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
-          </div>
-          <div class="card-body">
-            <h3 class="title">${safe(p.name)}</h3>
-            <div class="price-row"><span class="price">৳${price}</span>${compare > price ? `<span class="old-price">৳${compare}</span>` : ""}</div>
-            <div class="meta">${safe(p.category || "Store")} • ${isSoldOut ? "Sold Out" : `Stock: ${stockNum}`}</div>
-            <div class="card-actions">
-              <button class="buy-btn" type="button" ${isSoldOut ? "disabled" : ""} onclick="openOrder(${idx})">${isSoldOut ? "Sold Out" : "Order Now"}</button>
-              <button class="mini-btn" type="button" onclick="addToCart(${idx})">🛒</button>
-              <button class="mini-btn" type="button" onclick="toggleFav(${p.id})">${isFav ? "♥" : "♡"}</button>
+        const price = Number(p.price || 0);
+        const oldPrice = Number(p.compare_price || 0);
+        const disc = oldPrice > price ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
+        const soldOut = Boolean(p.sold_out) || Number(p.stock ?? 0) <= 0;
+        const favOn = favIds.includes(p.id) ? "❤️" : "🤍";
+        const adminBar = isAdminLoggedIn
+          ? `<div class="admin-actions">
+               <button type="button" class="admin-btn sell" onclick="quickPatchProduct(${p.id}, { stock: 0 })">Sell Off</button>
+               <button type="button" class="admin-btn restock" onclick="quickPatchProduct(${p.id}, { stock: 10, active: 1 })">Restock</button>
+             </div>`
+          : "";
+        return `
+          <article class="card">
+            <div class="thumb-wrap">
+              ${disc > 0 ? `<span class="disc-badge">-${disc}%</span>` : ""}
+              ${soldOut ? `<span class="sold-badge">Sold Out</span>` : ""}
+              <img src="${safe(imgs[0])}" alt="${safe(p.name)}" onerror="this.src='${fallbackImg}'">
             </div>
-            ${adminBar}
-          </div>
-        </article>`;
+            <div class="card-body">
+              <h3 class="title">${safe(p.name)}</h3>
+              <div class="price-row">
+                <span class="price">৳${price}</span>
+                ${oldPrice > price ? `<span class="old-price">৳${oldPrice}</span>` : ""}
+              </div>
+              <div class="meta">${safe(p.category || "")}${p.sub_category ? ` • ${safe(p.sub_category)}` : ""} • Stock: ${safe(p.stock ?? 0)}</div>
+              <div class="card-actions">
+                <button type="button" class="buy-btn" ${soldOut ? "disabled" : ""} onclick="openOrder(${idx})">${soldOut ? "Sold Out" : "Order Now"}</button>
+                <button type="button" class="mini-btn" onclick="addToCart(${idx})" title="Add to cart">🛒</button>
+                <button type="button" class="mini-btn" onclick="toggleFav(${p.id})" title="Favorite">${favOn}</button>
+              </div>
+              ${adminBar}
+            </div>
+          </article>
+        `;
       }).join("");
     }
 
+    async function quickPatchProduct(id, payload) {
+      const r = await fetch(`/api/admin/products/${id}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (r.ok) await loadProducts();
+    }
+
     async function loadProducts() {
-      const q = document.getElementById("q").value.trim(), params = new URLSearchParams();
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      const params = new URLSearchParams();
       if (currentCat && currentCat !== "All") params.set("category", currentCat);
       if (q) params.set("q", q);
-      const statusEl = document.getElementById("statusText"); statusEl.textContent = "Loading products...";
-      try {
-        const res = await fetch("/api/products?" + params.toString());
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const list = Array.isArray(data) ? data : (data.products || []);
-        productsCache = list;
-        if (!q && (!currentCat || currentCat === "All")) { allCatalog = list.slice(); renderWinterCards(); }
-        statusEl.textContent = list.length ? `${list.length}টি প্রোডাক্ট পাওয়া গেছে` : "কোনো প্রোডাক্ট পাওয়া যায়নি।";
-        renderGrid(list);
-      } catch { statusEl.textContent = "প্রোডাক্ট লোড করতে সমস্যা হয়েছে (Render/API চেক করুন)।"; }
-    }
 
-    async function adminPatchProduct(id, payload) {
-      const r = await fetch(`/api/admin/products/${id}`, { method:"PATCH", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) return alert(d.error || "Update failed");
-      await Promise.all([loadProducts(), refreshCatalogCache()]);
-    }
+      const r = await fetch(`/api/products?${params.toString()}`, { credentials: "same-origin" });
+      const data = await r.json().catch(() => ({ products: [] }));
+      const raw = Array.isArray(data.products) ? data.products : [];
+      if (!q && currentCat === "All") allCatalog = raw;
 
-    async function quickEditProduct(id, currentPrice, currentStock) {
-      const pVal = Number(prompt("নতুন দাম (৳):", currentPrice)); if (!Number.isFinite(pVal) || pVal < 1) return;
-      const sVal = Number(prompt("নতুন স্টক (0 দিলে Sold Out):", currentStock)); if (!Number.isFinite(sVal) || sVal < 0) return;
-      await adminPatchProduct(id, { price: Math.round(pVal), stock: Math.round(sVal), active: 1 });
-    }
-
-    function openProductByObj(p) {
-      if (!p) return;
-      const idx = productsCache.findIndex(x => Number(x.id) === Number(p.id));
-      if (idx >= 0) return openOrder(idx);
-      productsCache.unshift(p); openOrder(0);
+      let filtered = raw;
+      if (activeSubcat) {
+        const [sec, name] = activeSubcat.split(":");
+        filtered = raw.filter(p => matchSubcat(p, name, sec));
+      }
+      productsCache = filtered;
+      document.getElementById("statusText").textContent = `${filtered.length}টি প্রোডাক্ট দেখানো হচ্ছে`;
+      renderWinterCards();
+      renderGrid(filtered);
     }
 
     function openOrder(idx) {
       const p = productsCache[idx];
-      if (!p || p.sold_out || Number(p.stock ?? 0) <= 0) return;
+      if (!p) return;
       activeProduct = p;
-      const imgs = Array.isArray(p.images) && p.images.length ? p.images : [p.image_url || fallbackImg];
-      const { sizes, colors } = parseSizeAndColor(p.variants);
-      selectedSize = sizes[0] || ""; selectedColor = colors[0] || "";
+      const imgs = Array.isArray(p.images) && p.images.length ? p.images : [fallbackImg];
       document.getElementById("mTitle").textContent = p.name;
-      document.getElementById("mPrice").textContent = "৳" + Number(p.price || 0);
-      const cmp = Number(p.compare_price || 0);
-      document.getElementById("mOldPrice").textContent = cmp > Number(p.price || 0) ? "৳" + cmp : "";
+      document.getElementById("mMainImg").src = imgs[0];
+      document.getElementById("mGallery").innerHTML = imgs.map((u, i) =>
+        `<img src="${safe(u)}" class="${i === 0 ? "active" : ""}" onclick="pickGallery(this, ${JSON.stringify(u)})" onerror="this.src='${fallbackImg}'">`
+      ).join("");
+      document.getElementById("mPrice").textContent = `৳${Number(p.price || 0)}`;
+      const oldP = Number(p.compare_price || 0);
+      document.getElementById("mOldPrice").textContent = oldP > Number(p.price || 0) ? `৳${oldP}` : "";
       document.getElementById("mDesc").textContent = p.description || "";
-      const mainImg = document.getElementById("mMainImg"); mainImg.src = imgs[0]; mainImg.onerror = () => { mainImg.src = fallbackImg; };
-      document.getElementById("mGallery").innerHTML = imgs.map((u, i) => `<img src="${safe(u)}" class="${i===0?"active":""}" onclick="selectGalleryImg(this, '${safe(u)}')">`).join("");
 
-      const sizeWrap = document.getElementById("mSizeWrap"), sizesEl = document.getElementById("mSizes");
-      if (sizes.length) { sizeWrap.style.display = "block"; sizesEl.innerHTML = sizes.map((s, i) => `<button type="button" class="var-btn ${i===0?"active":""}" onclick="selectVariant('size','${safe(s)}',this)">${safe(s)}</button>`).join(""); }
-      else { sizeWrap.style.display = "none"; sizesEl.innerHTML = ""; }
+      const vars = Array.isArray(p.variants) ? p.variants : [];
+      const sizeVar = vars.find(v => /^size\s*[:=-]/i.test(v));
+      const colorVar = vars.find(v => /^colou?r\s*[:=-]/i.test(v));
+      const sizes = sizeVar ? sizeVar.split(/[:=-]/)[1].split("|").map(s => s.trim()).filter(Boolean) : [];
+      const colors = colorVar ? colorVar.split(/[:=-]/)[1].split("|").map(s => s.trim()).filter(Boolean) : [];
 
-      const colorWrap = document.getElementById("mColorWrap"), colorsEl = document.getElementById("mColors");
-      if (colors.length) { colorWrap.style.display = "block"; colorsEl.innerHTML = colors.map((c, i) => `<button type="button" class="var-btn ${i===0?"active":""}" onclick="selectVariant('color','${safe(c)}',this)">${safe(c)}</button>`).join(""); }
-      else { colorWrap.style.display = "none"; colorsEl.innerHTML = ""; }
+      selectedSize = sizes[0] || "";
+      selectedColor = colors[0] || "";
+      document.getElementById("mSizeWrap").style.display = sizes.length ? "block" : "none";
+      document.getElementById("mSizes").innerHTML = sizes.map((s, i) =>
+        `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVar('size', ${JSON.stringify(s)}, this)">${safe(s)}</button>`
+      ).join("");
+      document.getElementById("mColorWrap").style.display = colors.length ? "block" : "none";
+      document.getElementById("mColors").innerHTML = colors.map((c, i) =>
+        `<button type="button" class="var-btn ${i === 0 ? "active" : ""}" onclick="selectVar('color', ${JSON.stringify(c)}, this)">${safe(c)}</button>`
+      ).join("");
 
       if (currentUser) {
-        if (currentUser.name) document.getElementById("cName").value = currentUser.name;
-        if (currentUser.phone) document.getElementById("cPhone").value = currentUser.phone;
+        if (!document.getElementById("cName").value) document.getElementById("cName").value = currentUser.name || "";
+        if (!document.getElementById("cPhone").value) document.getElementById("cPhone").value = currentUser.phone || "";
       }
       document.getElementById("orderMsg").textContent = "";
-      togglePaymentBox(); updateTotal(); document.getElementById("orderModal").classList.add("open");
+      togglePaymentBox();
+      updateTotal();
+      document.getElementById("orderModal").classList.add("open");
     }
 
-    function selectGalleryImg(el, url) { document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active")); el.classList.add("active"); document.getElementById("mMainImg").src = url; }
-    function selectVariant(type, val, btn) { btn.parentElement.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active")); btn.classList.add("active"); if (type === "size") selectedSize = val; if (type === "color") selectedColor = val; }
-    function closeModal() { document.getElementById("orderModal").classList.remove("open"); }
-    function togglePaymentBox() { document.getElementById("bkashBox").style.display = document.getElementById("cPayment").value === "bkash_advance" ? "block" : "none"; updateTotal(); }
+    function pickGallery(el, url) {
+      document.getElementById("mMainImg").src = url;
+      document.querySelectorAll("#mGallery img").forEach(i => i.classList.remove("active"));
+      el.classList.add("active");
+    }
+
+    function selectVar(type, val, btn) {
+      if (type === "size") selectedSize = val;
+      else selectedColor = val;
+      btn.parentElement.querySelectorAll(".var-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function togglePaymentBox() {
+      const method = document.getElementById("cPayment").value;
+      document.getElementById("bkashBox").style.display = method === "bkash_advance" ? "block" : "none";
+      updateTotal();
+    }
 
     function updateTotal() {
-      const subtotal = Number(activeProduct?.price || 0), shipping = document.getElementById("cZone").value === "outside" ? 120 : 70;
-      const advance = document.getElementById("cPayment").value === "bkash_advance" ? shipping : 0, total = subtotal + shipping;
-      document.getElementById("sumSubtotal").textContent = "৳" + subtotal;
-      document.getElementById("sumShipping").textContent = "৳" + shipping;
-      document.getElementById("sumAdvance").textContent = "৳" + advance;
-      document.getElementById("sumCod").textContent = "৳" + Math.max(0, total - advance);
-      document.getElementById("bkashDueText").textContent = "৳" + shipping;
-      document.getElementById("mTotal").textContent = "৳" + total;
+      const sub = Number(activeProduct?.price || 0);
+      const zone = document.getElementById("cZone").value;
+      const ship = zone === "outside" ? 120 : 70;
+      const method = document.getElementById("cPayment").value;
+      const adv = method === "bkash_advance" ? ship : 0;
+      const cod = (sub + ship) - adv;
+      document.getElementById("sumSubtotal").textContent = `৳${sub}`;
+      document.getElementById("sumShipping").textContent = `৳${ship}`;
+      document.getElementById("sumAdvance").textContent = `৳${adv}`;
+      document.getElementById("bkashDueText").textContent = `৳${ship}`;
+      document.getElementById("sumCod").textContent = `৳${cod}`;
+      document.getElementById("mTotal").textContent = `৳${sub + ship}`;
     }
 
+    function closeModal() { document.getElementById("orderModal").classList.remove("open"); }
+
     async function startBkashRedirect() {
-      const r = await fetch("/api/checkout/bkash/start", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ delivery_zone: document.getElementById("cZone").value }) });
-      if (r.status === 401) { pendingOrderAfterAuth = false; openAuthModal("login"); return; }
-      const d = await r.json().catch(() => ({}));
-      window.open(d.redirect_url || "https://www.bkash.com/", "_blank", "noopener");
+      const zone = document.getElementById("cZone").value;
+      const r = await fetch("/api/checkout/bkash/start", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delivery_zone: zone })
+      });
+      if (r.status === 401) {
+        pendingOrderAfterAuth = true;
+        return openAuthModal("login");
+      }
+      window.open("https://www.bkash.com/", "_blank", "noopener");
     }
 
     async function submitOrder() {
-      const msg = document.getElementById("orderMsg"); msg.textContent = "";
       if (!activeProduct) return;
-      if (!currentUser) { pendingOrderAfterAuth = true; openAuthModal("login"); return; }
-      const customerName = document.getElementById("cName").value.trim(), phone = document.getElementById("cPhone").value.trim(), address = document.getElementById("cAddress").value.trim();
-      if (!customerName || !phone || !address) { msg.textContent = "নাম, ফোন নম্বর এবং ঠিকানা দিন।"; return; }
-      const variantParts = []; if (selectedSize) variantParts.push(`Size: ${selectedSize}`); if (selectedColor) variantParts.push(`Colour: ${selectedColor}`);
-      const btn = document.getElementById("submitOrderBtn"); btn.disabled = true; btn.textContent = "Saving...";
+      const msgEl = document.getElementById("orderMsg");
+      msgEl.textContent = "";
+      const variant = [selectedSize && `Size: ${selectedSize}`, selectedColor && `Colour: ${selectedColor}`].filter(Boolean).join(", ");
+      const payload = {
+        customer_name: document.getElementById("cName").value.trim(),
+        phone: document.getElementById("cPhone").value.trim(),
+        delivery_zone: document.getElementById("cZone").value,
+        address: document.getElementById("cAddress").value.trim(),
+        payment_method: document.getElementById("cPayment").value,
+        bkash_sender: document.getElementById("bkashSender").value.trim(),
+        bkash_trx_id: document.getElementById("bkashTrxId").value.trim(),
+        variant,
+        items: [{ id: activeProduct.id, qty: 1, variant }]
+      };
+
+      const btn = document.getElementById("submitOrderBtn");
+      btn.disabled = true;
       try {
         const r = await fetch("/api/orders", {
-          method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"},
-          body:JSON.stringify({
-            customer_name:customerName, phone, address, delivery_zone:document.getElementById("cZone").value,
-            payment_method:document.getElementById("cPayment").value, bkash_sender:document.getElementById("bkashSender").value.trim(),
-            bkash_trx_id:document.getElementById("bkashTrxId").value.trim(), items:[{ id:activeProduct.id, qty:1, variant:variantParts.join(" | ") }]
-          })
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
         });
         const d = await r.json().catch(() => ({}));
-        if (r.status === 401) { pendingOrderAfterAuth = true; openAuthModal("login"); return; }
-        if (!r.ok) throw new Error(d.error || "Order failed");
-        msg.textContent = `Order #${d.orderId} confirmed! Total: ৳${d.total}`;
-        await Promise.all([loadProducts(), refreshCatalogCache()]);
-      } catch (err) { msg.textContent = err.message; }
-      finally { btn.disabled = false; btn.textContent = "Confirm Order"; }
+        if (r.status === 401) {
+          pendingOrderAfterAuth = true;
+          openAuthModal("login");
+          return;
+        }
+        if (!r.ok) {
+          msgEl.textContent = d.error || "Order failed";
+          return;
+        }
+        msgEl.style.color = "#067647";
+        msgEl.textContent = `Order #${d.orderId} confirmed! Total: ৳${d.total}`;
+        await loadProducts();
+      } finally {
+        btn.disabled = false;
+      }
     }
 
-    const qInput = document.getElementById("q"), suggestBox = document.getElementById("searchSuggest");
-    qInput.addEventListener("input", () => { clearTimeout(suggestTimer); suggestTimer = setTimeout(() => renderSuggestions(qInput.value), 110); });
-    qInput.addEventListener("focus", () => { if (qInput.value.trim()) renderSuggestions(qInput.value); });
-    qInput.addEventListener("keydown", (e) => {
-      if (suggestBox.hidden || !suggestItems.length) { if (e.key === "Escape") hideSuggest(); return; }
-      if (e.key === "ArrowDown") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx + 1) % suggestItems.length; highlightSuggest(); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx - 1 + suggestItems.length) % suggestItems.length; highlightSuggest(); }
-      else if (e.key === "Enter" && suggestActiveIdx >= 0) { e.preventDefault(); const chosen = suggestItems[suggestActiveIdx]?.product; hideSuggest(); if (chosen) openProductByObj(chosen); }
-      else if (e.key === "Escape") hideSuggest();
-    });
-    function highlightSuggest() { suggestBox.querySelectorAll(".suggest-item[data-idx]").forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx)); }
-    suggestBox.addEventListener("click", (e) => { const row = e.target.closest(".suggest-item[data-idx]"); if (!row) return; const chosen = suggestItems[Number(row.dataset.idx)]?.product; hideSuggest(); if (chosen) openProductByObj(chosen); });
-    document.addEventListener("click", (e) => { if (!e.target.closest(".search-box-wrap")) hideSuggest(); });
+    function openAuthModal(tab = "login") {
+      switchAuthTab(tab);
+      document.getElementById("authMsg").textContent = "";
+      document.getElementById("authModal").classList.add("open");
+    }
+    function closeAuthModal() { document.getElementById("authModal").classList.remove("open"); }
 
-    (async () => { renderWinterCards(); await Promise.all([checkAuth(), checkAdminSession(), refreshCatalogCache()]); await loadProducts(); })();
+    function switchAuthTab(tab) {
+      document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+      document.getElementById("tabRegister").classList.toggle("active", tab === "register");
+      document.getElementById("loginForm").style.display = tab === "login" ? "block" : "none";
+      document.getElementById("registerForm").style.display = tab === "register" ? "block" : "none";
+    }
+
+    async function submitLogin(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById("authMsg");
+      msgEl.textContent = "";
+      const r = await fetch("/api/auth/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: document.getElementById("loginIdentifier").value.trim(),
+          password: document.getElementById("loginPassword").value
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return (msgEl.textContent = d.error || "Login failed");
+      currentUser = d.user;
+      updateAuthUi();
+      closeAuthModal();
+      if (pendingOrderAfterAuth) { pendingOrderAfterAuth = false; submitOrder(); }
+    }
+
+    async function sendRegisterOtp() {
+      const msgEl = document.getElementById("authMsg");
+      msgEl.textContent = "";
+      const phone = document.getElementById("regPhone").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+      const payload = {
+        name: document.getElementById("regName").value.trim(),
+        phone,
+        email,
+        password: document.getElementById("regPassword").value
+      };
+      const r = await fetch("/api/auth/request-otp", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return (msgEl.textContent = d.error || "OTP failed");
+      otpTarget = (email || phone).toLowerCase();
+      document.getElementById("otpStep").style.display = "block";
+      msgEl.textContent = d.dev_otp ? `${d.message} (OTP: ${d.dev_otp})` : d.message;
+    }
+
+    async function submitRegisterVerify(e) {
+      e.preventDefault();
+      const msgEl = document.getElementById("authMsg");
+      const r = await fetch("/api/auth/register", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: otpTarget, code: document.getElementById("regOtp").value.trim() })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return (msgEl.textContent = d.error || "Verification failed");
+      currentUser = d.user;
+      updateAuthUi();
+      closeAuthModal();
+      if (pendingOrderAfterAuth) { pendingOrderAfterAuth = false; submitOrder(); }
+    }
+
+    async function logoutCustomer() {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+      currentUser = null;
+      updateAuthUi();
+    }
+
+    function updateAuthUi() {
+      const label = document.getElementById("authLabel");
+      const logoutBtn = document.getElementById("logoutBtn");
+      if (currentUser) {
+        label.textContent = currentUser.name || currentUser.phone || "Account";
+        logoutBtn.style.display = "inline-flex";
+      } else {
+        label.textContent = "Login / Signup";
+        logoutBtn.style.display = "none";
+      }
+    }
+
+    async function checkSession() {
+      const [custRes, admRes] = await Promise.all([
+        fetch("/api/auth/me", { credentials: "same-origin" }).then(r => r.json()).catch(() => ({})),
+        fetch("/api/admin/session", { credentials: "same-origin" }).then(r => r.json()).catch(() => ({}))
+      ]);
+      currentUser = custRes.user || null;
+      isAdminLoggedIn = Boolean(admRes.authenticated);
+      updateAuthUi();
+      updateSideBadges();
+    }
+
+    function hideSuggest() {
+      const box = document.getElementById("searchSuggest");
+      box.hidden = true;
+      box.innerHTML = "";
+      suggestItems = [];
+      suggestActiveIdx = -1;
+    }
+
+    function renderSuggest(items) {
+      const box = document.getElementById("searchSuggest");
+      suggestItems = items;
+      suggestActiveIdx = -1;
+      if (!items.length) return hideSuggest();
+      box.innerHTML = items.map((p, i) => {
+        const img = (p.images && p.images[0]) || fallbackImg;
+        return `
+          <div class="suggest-item" onmousedown="pickSuggest(${i})">
+            <img src="${safe(img)}" alt="" onerror="this.src='${fallbackImg}'">
+            <div class="suggest-meta">
+              <div class="suggest-title">${safe(p.name)}</div>
+              <div class="suggest-sub">${safe(p.category || "")}</div>
+            </div>
+            <div class="suggest-price">৳${Number(p.price || 0)}</div>
+          </div>
+        `;
+      }).join("");
+      box.hidden = false;
+    }
+
+    function pickSuggest(i) {
+      const p = suggestItems[i];
+      if (!p) return;
+      hideSuggest();
+      productsCache = [p];
+      openOrder(0);
+    }
+
+    document.getElementById("q").addEventListener("input", e => {
+      clearTimeout(suggestTimer);
+      const val = e.target.value.trim().toLowerCase();
+      if (!val) return hideSuggest();
+      suggestTimer = setTimeout(() => {
+        const hits = allCatalog.filter(p =>
+          String(p.name || "").toLowerCase().includes(val) ||
+          String(p.category || "").toLowerCase().includes(val) ||
+          String(p.sku || "").toLowerCase().includes(val)
+        ).slice(0, 6);
+        renderSuggest(hits);
+      }, 150);
+    });
+
+    document.getElementById("cats").addEventListener("click", e => {
+      const btn = e.target.closest(".cat-btn");
+      if (!btn) return;
+      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCat = btn.dataset.cat || "All";
+      activeSubcat = "";
+      loadProducts();
+    });
+
+    (async function boot() {
+      updateSideBadges();
+      await checkSession();
+      await loadGroups();
+      await loadProducts();
+    })();
   </script>
 </body>
 </html>
