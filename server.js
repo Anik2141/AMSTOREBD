@@ -266,7 +266,7 @@ app.post("/api/auth/request-otp", async (req, res) => {
       [target.toLowerCase(), channel, hashOtp(code), payload, expiresAt]
     );
 
-      let mailSent = false;
+          let mailSent = false;
     let mailError = "";
     if (channel === "email" && process.env.RESEND_API_KEY) {
       try {
@@ -295,14 +295,17 @@ app.post("/api/auth/request-otp", async (req, res) => {
       }
     }
 
-    }
-
     const response = {
       ok: true,
       message: mailSent
         ? `${target}-এ ৬ ডিজিটের verification code পাঠানো হয়েছে।`
         : `${target}-এর জন্য OTP তৈরি হয়েছে (mail gateway কনফিগার না থাকলে inbox-এ যাবে না)।`
     };
+    if (process.env.NODE_ENV !== "production" || !mailSent) {
+      response.dev_otp = code;
+      if (mailError) response.mail_error = mailError;
+    }
+
     if (process.env.NODE_ENV !== "production" || !mailSent) {
       response.dev_otp = code;
     }
