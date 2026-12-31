@@ -36,9 +36,14 @@ app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true, limit: "25mb" }));
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
+app.use("/api/auth", require("./authRoutes"));
 
 app.set("trust proxy", 1);
 app.use(session({
+```[cite: 7]
+
+ওই সিলেক্ট করা জায়গায় এটা পেস্ট করে **Commit changes** চাপো[cite: 7]।
+
   name: "amstore.sid",
   secret: process.env.SESSION_SECRET || "local-development-only-change-before-deploy-123456",
   resave: false,
