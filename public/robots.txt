@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://amstorebd.onrender.com/sitemap.xml
