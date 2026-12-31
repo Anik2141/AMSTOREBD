@@ -266,7 +266,8 @@ app.post("/api/auth/request-otp", async (req, res) => {
       [target.toLowerCase(), channel, hashOtp(code), payload, expiresAt]
     );
 
-    let mailSent = false;
+      let mailSent = false;
+    let mailError = "";
     if (channel === "email" && process.env.RESEND_API_KEY) {
       try {
         const r = await fetch("https://api.resend.com/emails", {
@@ -276,16 +277,24 @@ app.post("/api/auth/request-otp", async (req, res) => {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            from: process.env.MAIL_FROM || "AMSTOREBD <onboarding@resend.dev>",
+            from: process.env.MAIL_FROM || "onboarding@resend.dev",
             to: [email],
             subject: "AMSTOREBD Verification Code",
             html: `<p>আপনার ৬ ডিজিটের OTP কোড: <b>${code}</b></p><p>এটি ৫ মিনিট পর্যন্ত কার্যকর থাকবে।</p>`
           })
         });
+        const rawBody = await r.text();
         mailSent = r.ok;
+        if (!r.ok) {
+          mailError = rawBody;
+          console.error("Resend API failed:", r.status, rawBody);
+        }
       } catch (err) {
+        mailError = err.message;
         console.error("OTP mail error:", err.message);
       }
+    }
+
     }
 
     const response = {
